@@ -1568,7 +1568,7 @@
   }
 
   // ── voice settings ──
-  const voiceLabel = (id) => { const v = voices.find((x) => x.id === id) || { label: id }; return groupMembers(v).length > 1 && v.variant_label ? v.variant_label : v.label; };
+  const voiceLabel = (id) => { const v = voices.find((x) => x.id === id) || { label: id }; const name = groupMembers(v).length > 1 && v.variant_label ? v.variant_label : v.label; return v.tab_label && name !== v.tab_label ? name + " (" + v.tab_label + ")" : name; };
 
   // How the applied character is called: its name wakes and pauses it («Степан, скажи», «Дякую, Степан»).
   function showWakeHint() {
@@ -1679,8 +1679,10 @@
       if (!res.ok) return;
       const data = await res.json();
       // Only these characters, in this order (the rest stay on the server, off the page for now).
-      voices = (data.voices || []).filter((x) => CHARACTERS.includes(x.id))
-        .sort((a, b) => CHARACTERS.indexOf(a.id) - CHARACTERS.indexOf(b.id));
+      // Clones (voice/options.py CLONES) come with their original and go after all the originals.
+      const order = (x) => (x.base && x.base !== x.id ? 100 : 0) + CHARACTERS.indexOf(x.base || x.id);
+      voices = (data.voices || []).filter((x) => CHARACTERS.includes(x.base || x.id))
+        .sort((a, b) => order(a) - order(b));
       voice = store.get("va-voice") || "";
       if (!voices.some((x) => x.id === voice)) voice = voices.some((x) => x.id === data.default) ? data.default : "";
       if (!voices.some((x) => x.id === voice) && voices.length) voice = voices[0].id;
@@ -1692,7 +1694,7 @@
         b.type = "button";
         b.setAttribute("role", "tab");
         b.dataset.id = x.id;
-        b.textContent = x.label;
+        b.textContent = x.tab_label || x.label;
         b.title = x.description;
         b.dataset.group = groupOf(x);
         b.addEventListener("click", () => {

@@ -20,10 +20,11 @@
     try {
       const data = await api("/api/voices");
       const seen = new Set();
-      characters = (data.voices || []).filter((v) => PICKER.includes(v.id))
-        .sort((a, b) => PICKER.indexOf(a.id) - PICKER.indexOf(b.id))
+      const order = (v) => (v.base && v.base !== v.id ? 100 : 0) + PICKER.indexOf(v.base || v.id); // clones last
+      characters = (data.voices || []).filter((v) => PICKER.includes(v.base || v.id))
+        .sort((a, b) => order(a) - order(b))
         .filter((v) => !seen.has(v.group || v.id) && seen.add(v.group || v.id))
-        .map((v) => ({ id: v.group || v.id, label: v.label }));
+        .map((v) => ({ id: v.group || v.id, label: v.tab_label || v.label }));
     } catch { characters = []; }
     $("setCharacter").replaceChildren(new Option("Для всіх персонажів", ""), ...characters.map((c) => new Option(c.label, c.id)));
   }

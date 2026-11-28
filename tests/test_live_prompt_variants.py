@@ -93,7 +93,7 @@ def test_every_character_but_the_cat_is_a_person():
 
     for persona in VOICE_PERSONAS.values():
         text = build_live_prompt(language_name="Ukrainian", assistant_name=None, today="x", voice=persona.id)
-        assert persona.is_person == (persona.id != "kit")
+        assert persona.is_person == (persona.base_id != "kit")
         if persona.is_humanoid:  # Степан: a humanoid, never «a voice assistant»
             assert "a humanoid, and you know it" in text and "NOT a voice assistant" in text
             assert "no bench" in text and "кум" in text  # told not to sit on a bench or tell about a кум

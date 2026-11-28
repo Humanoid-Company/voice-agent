@@ -124,7 +124,7 @@ class WebUser:
         if self.character == DEFAULT_PERSONA:
             return knowledge.MEMORY_SET
         persona = VOICE_PERSONAS.get(self.voice or DEFAULT_PERSONA) or VOICE_PERSONAS[DEFAULT_PERSONA]
-        return knowledge.MEMORY_PREFIX + persona.label
+        return knowledge.MEMORY_PREFIX + (persona.tab_label or persona.label)  # a clone remembers apart
 
     def set_camera_frame(self, jpeg: bytes) -> None:
         self.camera_frame, self.camera_frame_at, self.camera_on = jpeg, time.time(), True

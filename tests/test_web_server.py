@@ -181,7 +181,8 @@ def test_keeps_itself_awake_only_when_deployed(monkeypatch):
 def test_voice_picker_lists_live_voices_and_saves_choice(client):
     data = client.get("/api/voices").json()
     ids = [v["id"] for v in data["voices"]]
-    assert {"willow", "bossa", "marin", "lina", "meridian", "ripple", "blunt", "blunt_rough", "blunt_unsafe", "blunt_lovelace", "lesia", "kit"} == set(ids)
+    originals = {v["id"] for v in data["voices"] if v["base"] == v["id"]}
+    assert {"willow", "bossa", "marin", "lina", "meridian", "ripple", "blunt", "blunt_rough", "blunt_unsafe", "blunt_lovelace", "lesia", "kit"} == originals
     assert data["default"] == "willow"  # Єва; OPENAI_LIVE_VOICE=gleam is no character any more
     assert any(v["feminine"] for v in data["voices"]) and not all(v["feminine"] for v in data["voices"])
     assert all(v["label"] and v["description"] for v in data["voices"])
@@ -680,3 +681,31 @@ def test_flic_press_reaches_every_listening_page(client, monkeypatch):
     monkeypatch.setattr(web, "_flic_listeners", set(pages))
     assert client.post("/api/flic/toggle?key=flic-secret").json()["pages"] == 2
     assert [q.get_nowait() for q in pages] == ["toggle", "toggle"]
+
+
+def test_clones_copy_the_whole_tab_with_their_own_knowledge_and_memory(client):
+    from server import knowledge
+    from voice.options import VOICE_PERSONAS, make_clones
+    voices = {v["id"]: v for v in client.get("/api/voices").json()["voices"]}
+    # Степан is cloned with all four variants, under a tab of its own
+    for key in ("blunt", "blunt_rough", "blunt_unsafe", "blunt_lovelace"):
+        clone, original = VOICE_PERSONAS[f"{key}_vadym"], VOICE_PERSONAS[key]
+        assert clone.character == original.character and clone.label == "Степан" and clone.group == "blunt_vadym"
+        assert clone.is_humanoid == original.is_humanoid and clone.voice_env == original.voice_env
+        assert voices[f"{key}_vadym"]["tab_label"] == "Степан-Вадим" and voices[f"{key}_vadym"]["base"] == key
+    assert VOICE_PERSONAS["meridian_vadym"].label == "Тарас" and VOICE_PERSONAS["meridian_vadym"].group == ""
+    assert not VOICE_PERSONAS["kit_drive"].is_person and VOICE_PERSONAS["kit_drive"].ukrainian_only
+    # a set for the clone's tab is known to the clone alone; a set for the original — not to the clone
+    store = knowledge.store
+    store.create_set("SSG", [], kind="text", body="Ми — Sleep Solution Group.", pinned=True, character="blunt_vadym")
+    store.create_set("YBC", [], kind="text", body="Зустріч YBC.", pinned=True, character="blunt")
+    assert "Sleep Solution" in store.pinned_block("blunt_vadym") and "YBC" not in store.pinned_block("blunt_vadym")
+    assert "Sleep Solution" not in store.pinned_block("blunt") and "YBC" in store.pinned_block("blunt")
+    assert client.post("/api/knowledge", json={"name": "Драйв", "kind": "text", "body": "x",
+                                               "character": "kit_drive"}).status_code == 200
+    # own memory and own conversation history
+    user = web.users.get("clone-0123456789abcdef")
+    user.voice = "blunt_unsafe_drive"
+    assert user.character == "blunt_drive" and user.memory_set.endswith("Степан Драйв")
+    with pytest.raises(ValueError):
+        make_clones(VOICE_PERSONAS, (("nobody", "x", "X"),))

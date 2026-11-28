@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from voice import blunt_prompt, blunt_rough_prompt, blunt_unsafe_prompt, lovelace_prompt
 from voice.wake_phrases import NAME_FORMS as EVA_NAME_FORMS
@@ -59,10 +59,26 @@ class VoicePersona:
     # Several personas under one tab (two Степани): the same `group`; `variant_label` names each in the «Голос» list.
     group: str = ""
     variant_label: str = ""
+    # A clone (make_clones below): the same character for another event — its own tab, own knowledge, own memory.
+    # `clone_of` is the original's id (all the rules for the original hold for it); `tab_label` names its tab
+    # («Степан-Вадим») — the character still calls himself by `label` («Степан»).
+    clone_of: str = ""
+    tab_label: str = ""
 
     @property
     def id(self) -> str:
         return self.key or self.voice
+
+    @property
+    def base_id(self) -> str:
+        """The original's id: the clone's own for a clone, its own id otherwise."""
+        return self.clone_of or self.id
+
+    @property
+    def base_group(self) -> str:
+        """The original's tab (group or id) — what a clone is a copy of."""
+        base = VOICE_PERSONAS.get(self.clone_of) if self.clone_of else None
+        return (base.group or base.id) if base else (self.group or self.id)
 
     @property
     def custom_voice_id(self) -> str:
@@ -78,12 +94,12 @@ class VoicePersona:
     @property
     def is_person(self) -> bool:
         """Every character but Кішка (a talking cat) is a living person, and plays it."""
-        return self.id != "kit"
+        return self.base_id != "kit"
 
     @property
     def is_humanoid(self) -> bool:
         """Степан (all three variants) thinks he is a humanoid — not a voice assistant, not a cat."""
-        return self.group == "blunt" and not self.charmer
+        return self.base_group == "blunt" and not self.charmer
 
     def voice_line(self, old_voice: bool = False) -> str:
         """«Voice: …» for the instructions; empty unless the own voice speaks (the preset sounds as it does)."""
@@ -503,6 +519,37 @@ VOICE_PERSONAS: dict[str, VoicePersona] = {
         ),
     )
 }
+
+# ── Clones: the same characters for other events at the same time ──
+# One line per clone: (original's tab, suffix of the new ids, the new tab's name). A tab with several variants
+# (Степан: безпечний, звичайний, небезпечний, ловелас) is cloned whole. The clone speaks, sounds and behaves
+# exactly like the original; what differs is what it knows: on «Знання» pick the new tab as the set's character.
+# To add one: a line here, then upload its knowledge (scripts/knowledge_upload.py) — nothing else to touch.
+CLONES: tuple[tuple[str, str, str], ...] = (
+    ("meridian", "vadym", "Тарас-Вадим"),
+    ("blunt", "vadym", "Степан-Вадим"),
+    ("blunt", "drive", "Степан Драйв"),
+    ("kit", "drive", "Кішка Драйв"),
+)
+
+
+def make_clones(personas: dict[str, VoicePersona], clones=CLONES) -> dict[str, VoicePersona]:
+    """The clones of CLONES: every persona of the original's tab copied under «<id>_<suffix>»."""
+    made: dict[str, VoicePersona] = {}
+    for tab, suffix, tab_label in clones:
+        originals = [p for p in personas.values() if not p.clone_of and (p.group or p.id) == tab]
+        if not originals:
+            raise ValueError(f"CLONES: no character «{tab}»")
+        for p in originals:
+            clone = replace(p, key=f"{p.id}_{suffix}", group=f"{p.group}_{suffix}" if p.group else "",
+                            clone_of=p.id, tab_label=tab_label)
+            if clone.id in personas or clone.id in made:
+                raise ValueError(f"CLONES: «{clone.id}» is taken")
+            made[clone.id] = clone
+    return made
+
+
+VOICE_PERSONAS.update(make_clones(VOICE_PERSONAS))
 
 # Who talks when nothing was picked (or the pick is gone — the old plain voices): OPENAI_LIVE_VOICE when it is
 # one of these, else Єва.

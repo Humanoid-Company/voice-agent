@@ -685,27 +685,57 @@ def test_flic_press_reaches_every_listening_page(client, monkeypatch):
 
 def test_clones_copy_the_whole_tab_with_their_own_knowledge_and_memory(client):
     from server import knowledge
-    from voice.options import VOICE_PERSONAS, make_clones
+    from voice.options import VOICE_PERSONAS
     voices = {v["id"]: v for v in client.get("/api/voices").json()["voices"]}
-    # Степан is cloned with all four variants, under a tab of its own
+    # the seeded Степан clone: all four variants, under a tab of its own
     for key in ("blunt", "blunt_rough", "blunt_unsafe", "blunt_lovelace"):
         clone, original = VOICE_PERSONAS[f"{key}_vadym"], VOICE_PERSONAS[key]
         assert clone.character == original.character and clone.label == "Степан" and clone.group == "blunt_vadym"
         assert clone.is_humanoid == original.is_humanoid and clone.voice_env == original.voice_env
-        assert voices[f"{key}_vadym"]["tab_label"] == "Степан-Вадим" and voices[f"{key}_vadym"]["base"] == key
+        assert voices[f"{key}_vadym"]["tab_label"] == "Степан Вадим" and voices[f"{key}_vadym"]["base"] == key
     assert VOICE_PERSONAS["meridian_vadym"].label == "Тарас" and VOICE_PERSONAS["meridian_vadym"].group == ""
     assert not VOICE_PERSONAS["kit_drive"].is_person and VOICE_PERSONAS["kit_drive"].ukrainian_only
-    # a set for the clone's tab is known to the clone alone; a set for the original — not to the clone
     store = knowledge.store
     store.create_set("SSG", [], kind="text", body="Ми — Sleep Solution Group.", pinned=True, character="blunt_vadym")
     store.create_set("YBC", [], kind="text", body="Зустріч YBC.", pinned=True, character="blunt")
     assert "Sleep Solution" in store.pinned_block("blunt_vadym") and "YBC" not in store.pinned_block("blunt_vadym")
     assert "Sleep Solution" not in store.pinned_block("blunt") and "YBC" in store.pinned_block("blunt")
-    assert client.post("/api/knowledge", json={"name": "Драйв", "kind": "text", "body": "x",
-                                               "character": "kit_drive"}).status_code == 200
-    # own memory and own conversation history
     user = web.users.get("clone-0123456789abcdef")
     user.voice = "blunt_unsafe_drive"
     assert user.character == "blunt_drive" and user.memory_set.endswith("Степан Драйв")
-    with pytest.raises(ValueError):
-        make_clones(VOICE_PERSONAS, (("nobody", "x", "X"),))
+
+
+def test_clones_are_made_and_deleted_on_the_page(client):
+    from server import knowledge
+    from voice.options import VOICE_PERSONAS
+    listing = client.get("/api/clones").json()
+    assert [p["label"] for p in listing["prime"]] == ["Тарас", "Степан", "Леся", "Кішка"]
+    assert {c["label"] for c in listing["clones"]} == {"Тарас Вадим", "Степан Вадим", "Степан Драйв", "Кішка Драйв"}
+    made = client.post("/api/clones", json={"source": "blunt", "name": " Бар  Схід ", "note": "Відкриття",
+                                            "context": "Сьогодні відкриття бару Схід."}).json()
+    assert made == {"id": "blunt_bar_skhid", "label": "Степан Бар Схід", "source": "blunt", "name": "Бар Схід",
+                    "note": "Відкриття"}
+    assert {"blunt_bar_skhid", "blunt_rough_bar_skhid", "blunt_unsafe_bar_skhid", "blunt_lovelace_bar_skhid"} <= set(VOICE_PERSONAS)
+    tabs = {v["group"] for v in client.get("/api/voices").json()["voices"]}
+    assert "blunt_bar_skhid" in tabs
+    assert "відкриття бару Схід" in knowledge.store.pinned_block("blunt_bar_skhid")
+    assert "відкриття бару" not in knowledge.store.pinned_block("blunt")
+    # the same name again, a clone of a clone, a prime, an empty name — refused
+    assert client.post("/api/clones", json={"source": "blunt", "name": "бар схід"}).status_code == 400
+    assert client.post("/api/clones", json={"source": "blunt_vadym", "name": "X"}).status_code == 400
+    assert client.post("/api/clones", json={"source": "willow", "name": "X"}).status_code == 400
+    assert client.post("/api/clones", json={"source": "kit", "name": "  "}).status_code == 400
+    # a clone goes with its knowledge; the primes stay
+    assert client.delete("/api/clones/blunt_bar_skhid").json() == {"ok": True, "knowledge_removed": 1}
+    assert not any(k.endswith("_bar_skhid") for k in VOICE_PERSONAS)
+    for prime in ("blunt", "meridian", "lesia", "kit"):
+        assert client.delete(f"/api/clones/{prime}").status_code == 404
+    assert "blunt" in VOICE_PERSONAS
+    # a deleted seed is not brought back; a new clone with the same name gets a new id
+    assert client.delete("/api/clones/kit_drive").status_code == 200
+    from server import clones
+    clones.store._ready = False
+    clones.sync(force=True)
+    assert "kit_drive" not in VOICE_PERSONAS
+    again = client.post("/api/clones", json={"source": "kit", "name": "Драйв"}).json()
+    assert again["id"] == "kit_draiv" and again["label"] == "Кішка Драйв"

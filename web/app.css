@@ -93,6 +93,7 @@
   display: flex; align-items: center; justify-content: center; }
 .chars button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--soft-line)); }
 .chars button[aria-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.chars button.clone-add { border-style: dashed; font-weight: 600; color: var(--muted); }
 .chars button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 560px) {
   .chars { flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 4px; scrollbar-width: none; }

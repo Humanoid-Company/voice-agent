@@ -14,6 +14,7 @@ os.environ.setdefault("CONVERSATIONS_SQLITE", os.path.join(_TMP, "conversations.
 os.environ.setdefault("USAGE_SQLITE", os.path.join(_TMP, "usage.db"))
 os.environ.setdefault("CHECKINS_SQLITE", os.path.join(_TMP, "checkins.db"))
 os.environ.setdefault("SONGS_SQLITE", os.path.join(_TMP, "songs.db"))
+os.environ.setdefault("CLONES_SQLITE", os.path.join(_TMP, "clones.db"))
 
 
 import pytest  # noqa: E402
@@ -22,13 +23,15 @@ import pytest  # noqa: E402
 @pytest.fixture(autouse=True)
 def _temporary_stores(tmp_path, monkeypatch):
     """Knowledge and saved conversations go to throwaway SQLite files, never the repo's data/ or a real database."""
-    from server import checkins, conversations, knowledge, songs, usage
+    from server import checkins, clones, conversations, knowledge, songs, usage
 
     monkeypatch.setattr(knowledge, "store", knowledge.KnowledgeStore("", str(tmp_path / "knowledge.db")))
     monkeypatch.setattr(conversations, "store", conversations.ConversationStore("", str(tmp_path / "conversations.db")))
     monkeypatch.setattr(usage, "store", usage.UsageStore("", str(tmp_path / "usage.db")))
     monkeypatch.setattr(checkins, "store", checkins.CheckinStore("", str(tmp_path / "checkins.db")))
     monkeypatch.setattr(songs, "store", songs.SongStore("", str(tmp_path / "songs.db")))
+    monkeypatch.setattr(clones, "store", clones.CloneStore("", str(tmp_path / "clones.db")))
+    clones.sync(force=True)  # the seeded clones (server/clones.py CLONES_SEED), none made by another test
 
 
 @pytest.fixture(autouse=True)

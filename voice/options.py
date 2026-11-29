@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from voice import blunt_prompt, blunt_rough_prompt, blunt_unsafe_prompt, lovelace_prompt
 from voice.wake_phrases import NAME_FORMS as EVA_NAME_FORMS
@@ -59,7 +59,7 @@ class VoicePersona:
     # Several personas under one tab (two Степани): the same `group`; `variant_label` names each in the «Голос» list.
     group: str = ""
     variant_label: str = ""
-    # A clone (make_clones below): the same character for another event — its own tab, own knowledge, own memory.
+    # A clone (server/clones.py, made on the page): the same character for another event — its own tab, own knowledge, own memory.
     # `clone_of` is the original's id (all the rules for the original hold for it); `tab_label` names its tab
     # («Степан-Вадим») — the character still calls himself by `label` («Степан»).
     clone_of: str = ""
@@ -520,36 +520,7 @@ VOICE_PERSONAS: dict[str, VoicePersona] = {
     )
 }
 
-# ── Clones: the same characters for other events at the same time ──
-# One line per clone: (original's tab, suffix of the new ids, the new tab's name). A tab with several variants
-# (Степан: безпечний, звичайний, небезпечний, ловелас) is cloned whole. The clone speaks, sounds and behaves
-# exactly like the original; what differs is what it knows: on «Знання» pick the new tab as the set's character.
-# To add one: a line here, then upload its knowledge (scripts/knowledge_upload.py) — nothing else to touch.
-CLONES: tuple[tuple[str, str, str], ...] = (
-    ("meridian", "vadym", "Тарас-Вадим"),
-    ("blunt", "vadym", "Степан-Вадим"),
-    ("blunt", "drive", "Степан Драйв"),
-    ("kit", "drive", "Кішка Драйв"),
-)
-
-
-def make_clones(personas: dict[str, VoicePersona], clones=CLONES) -> dict[str, VoicePersona]:
-    """The clones of CLONES: every persona of the original's tab copied under «<id>_<suffix>»."""
-    made: dict[str, VoicePersona] = {}
-    for tab, suffix, tab_label in clones:
-        originals = [p for p in personas.values() if not p.clone_of and (p.group or p.id) == tab]
-        if not originals:
-            raise ValueError(f"CLONES: no character «{tab}»")
-        for p in originals:
-            clone = replace(p, key=f"{p.id}_{suffix}", group=f"{p.group}_{suffix}" if p.group else "",
-                            clone_of=p.id, tab_label=tab_label)
-            if clone.id in personas or clone.id in made:
-                raise ValueError(f"CLONES: «{clone.id}» is taken")
-            made[clone.id] = clone
-    return made
-
-
-VOICE_PERSONAS.update(make_clones(VOICE_PERSONAS))
+# Clones (the same character for another event) are made on the page: server/clones.py puts them in here.
 
 # Who talks when nothing was picked (or the pick is gone — the old plain voices): OPENAI_LIVE_VOICE when it is
 # one of these, else Єва.

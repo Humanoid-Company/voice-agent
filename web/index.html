@@ -8,11 +8,11 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=20261113">
-  <link rel="stylesheet" href="app.css?v=20261118a">
+  <link rel="stylesheet" href="style.css?v=20261129">
+  <link rel="stylesheet" href="app.css?v=20261129">
   <link rel="stylesheet" href="robots.css?v=20261125">
   <script src="config.js"></script>
-  <script src="app.js?v=20261117a" defer></script>
+  <script src="app.js?v=20261129" defer></script>
   <script src="ui.js?v=20261117" defer></script>
   <script src="robots.js?v=20261125" defer></script>
 </head>
@@ -268,6 +268,29 @@
       <button id="copyLink" class="btn" type="button">Скопіювати посилання</button>
       <button id="noMicClose" class="btn ghost" type="button">Зрозуміло</button>
     </div>
+  </dialog>
+  <dialog id="cloneDlg" class="dialog clone-dlg" aria-labelledby="cloneTitle">
+    <h2 id="cloneTitle">Клонувати персонажа</h2>
+    <p class="hint">Клон говорить і поводиться як оригінал (з усіма варіантами), але має свої знання, пам'ять і
+      історію — для іншої події в той самий час.</p>
+    <label for="cloneSource">Кого клонуємо</label>
+    <select id="cloneSource"></select>
+    <label for="cloneName">Ім'я клону</label>
+    <input id="cloneName" type="text" maxlength="40" placeholder="Наприклад: Драйв" autocomplete="off">
+    <p id="clonePreview" class="hint"></p>
+    <label for="cloneNote">Для чого (необов'язково)</label>
+    <input id="cloneNote" type="text" maxlength="300" placeholder="ДН Кароліни, Драйв Сіті, 16:00" autocomplete="off">
+    <label for="cloneContext">Що має знати (необов'язково)</label>
+    <textarea id="cloneContext" rows="5" placeholder="Контекст події: стане набором «Завжди пам'ятати» тільки для цього клону. Можна додати й пізніше в «Знання»."></textarea>
+    <p id="cloneError" class="hint clone-error" hidden></p>
+    <div class="row">
+      <button id="cloneCreate" class="btn primary" type="button">Створити клон</button>
+      <button id="cloneClose" class="btn ghost" type="button">Закрити</button>
+    </div>
+    <h2 class="clone-list-title">Клони</h2>
+    <ul id="cloneList" class="clone-list"></ul>
+    <p class="hint">Основних персонажів (Тарас, Степан, Леся, Кішка) видалити не можна. Клон видаляється разом зі
+      своїми знаннями.</p>
   </dialog>
   <audio id="remote" autoplay></audio>
 </body>

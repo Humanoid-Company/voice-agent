@@ -170,6 +170,16 @@ footer { margin-top: 20px; text-align: center; }
 .dialog h2 { margin: 0 0 8px; font-size: 1.05rem; }
 .dialog p { margin: 0 0 10px; }
 .dialog .row { margin-top: 12px; }
+/* «Клонувати персонажа» (web/app.js clone dialog) */
+.clone-dlg label { margin-top: 10px; }
+.clone-dlg textarea { resize: vertical; }
+.clone-error { color: var(--err); }
+.clone-list-title { margin-top: 18px !important; }
+.clone-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.clone-list li { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.clone-list li span { min-width: 0; overflow-wrap: anywhere; }
+.clone-list li small { color: var(--muted); display: block; font-weight: 400; }
+.clone-list:empty::after { content: "Поки немає."; color: var(--muted); font-size: 0.9rem; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .btn[hidden] { display: none; }
 

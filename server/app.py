@@ -42,7 +42,7 @@ from config import (
 )
 from prompts.backend_prompt import build_backend_prompt, local_today
 from prompts.live_prompt import build_concierge_prompt, build_live_prompt
-from server import checkins, conversations, knowledge, robots, songs, usage
+from server import checkins, clones, conversations, knowledge, robots, songs, usage
 from server.call_log import CallLogStore
 from server.db import StoreError
 from server.knowledge_import import KnowledgeImportError, make_openai_extract, make_openai_plan, parse_file
@@ -176,6 +176,7 @@ async def _lifespan(_app: FastAPI):
         logger.warning("WEB_SEARCH_API_KEY is not set: web search answers «unavailable»")
     if not knowledge.store.persistent:
         logger.warning("DATABASE_URL is not set: «Знання» lives in a SQLite file that the next deploy wipes")
+    clones.sync(force=True)  # the clones made on the page, before anyone picks one
     robots.relay.start()  # «Роботи»: прибирає зі списку bridge'і, що замовкли
     yield
     robots.relay.stop()
@@ -524,6 +525,7 @@ def me(
 @app.get("/api/voices")
 def voices() -> dict:
     """Voices for the page's picker; the chosen one applies from the next call."""
+    clones.sync()
     return {
         "default": _default_voice(),
         "voices": [
@@ -1081,6 +1083,63 @@ def knowledge_create(body: KnowledgeSetIn) -> dict:
     created = _kb(knowledge.store.create_set, body.name, items, note=body.note, source=body.source,
                   kind=body.kind, body=body.body, pinned=body.pinned, character=_set_character(body.character))
     return created
+
+
+class CloneIn(BaseModel):
+    source: str  # a prime character's tab: meridian, blunt, lesia, kit
+    name: str  # added to the original's name on the tab: «Степан» + «Драйв»
+    note: str = ""  # what it is for («ДН Кароліни, 16:00») — under the tab
+    context: str = ""  # what it should know: a «Завжди пам'ятати» set made for it right away
+
+
+def _clones(call, *args, **kwargs):
+    try:
+        return call(*args, **kwargs)
+    except StoreError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/clones")
+def clones_list() -> dict:
+    return {"prime": [{"id": c, "label": clones.prime_label(c)} for c in clones.PRIME],
+            "clones": _clones(clones.listing)}
+
+
+@app.post("/api/clones")
+def clones_create(body: CloneIn) -> dict:
+    """A clone of a prime character for another event: its own tab, knowledge and memory."""
+    source, name = body.source.strip().lower(), clones.clean_name(body.name)
+    if source not in clones.PRIME:
+        raise HTTPException(status_code=400, detail="Клонувати можна лише Тараса, Степана, Лесю або Кішку.")
+    if not name:
+        raise HTTPException(status_code=400, detail="Вкажіть ім'я клону.")
+    label = f"{clones.prime_label(source)} {name}"
+    existing = _clones(clones.listing)
+    if any(c["label"].lower() == label.lower() for c in existing):
+        raise HTTPException(status_code=400, detail=f"«{label}» вже є.")
+    if len(existing) >= clones.MAX_CLONES:
+        raise HTTPException(status_code=400, detail="Забагато клонів: видаліть непотрібні.")
+    row = _clones(clones.store.create, source, name, body.note)
+    clones.sync(force=True)
+    context = (body.context or "").strip()
+    if context:
+        _kb(knowledge.store.create_set, f"{label} — контекст", [], kind="text", body=context[:knowledge.MAX_BODY_CHARS],
+            pinned=True, character=row["id"])
+    return {"id": row["id"], "label": label, "source": source, "name": name, "note": row["note"]}
+
+
+@app.delete("/api/clones/{clone_id}")
+def clones_delete(clone_id: str) -> dict:
+    """A clone goes with the «Знання» made for it alone; the prime characters are never deleted."""
+    clone_id = clone_id.strip().lower()
+    if clone_id in clones.PRIME or not _clones(clones.store.delete, clone_id):
+        raise HTTPException(status_code=404, detail="Такого клону немає (основних персонажів не видаляють).")
+    clones.sync(force=True)
+    removed = 0
+    for s in _kb(knowledge.store.list_sets):
+        if s.get("character") == clone_id:
+            removed += bool(_kb(knowledge.store.delete_set, s["id"]))
+    return {"ok": True, "knowledge_removed": removed}
 
 
 @app.get("/api/knowledge/{set_id}")

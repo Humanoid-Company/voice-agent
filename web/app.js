@@ -1673,6 +1673,84 @@
 
   const CHARACTERS = ["meridian", "blunt", "blunt_rough", "blunt_unsafe", "blunt_lovelace", "lesia", "kit"]; // Тарас, Степан (безпечний, звичайний, небезпечний, ловелас), Леся, Кішка
 
+  // ── Клони: the same character for another event (server/clones.py) ──
+  let primes = [];
+  async function cloneApi(path, opts = {}) {
+    const res = await fetch(BACKEND + path, { ...opts, headers: { "Content-Type": "application/json" } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Помилка " + res.status);
+    return data;
+  }
+  function showClonePreview() {
+    const p = primes.find((x) => x.id === $("cloneSource").value);
+    const name = $("cloneName").value.trim().replace(/\s+/g, " ");
+    $("clonePreview").textContent = p && name ? "На вкладці: «" + p.label + " " + name + "». Сам себе називатиме «" + p.label + "»." : "";
+  }
+  function cloneError(text) { $("cloneError").textContent = text || ""; $("cloneError").hidden = !text; }
+  async function renderClones() {
+    const data = await cloneApi("/api/clones");
+    primes = data.prime || [];
+    const keep = $("cloneSource").value;
+    $("cloneSource").replaceChildren(...primes.map((p) => new Option(p.label, p.id)));
+    if (primes.some((p) => p.id === keep)) $("cloneSource").value = keep;
+    $("cloneList").replaceChildren(...(data.clones || []).map((c) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = c.label;
+      if (c.note) { const note = document.createElement("small"); note.textContent = c.note; name.append(note); }
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn ghost";
+      del.textContent = "Видалити";
+      del.addEventListener("click", async () => {
+        if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Точно видалити?"; del.classList.add("danger"); return; }
+        del.disabled = true;
+        try {
+          await cloneApi("/api/clones/" + encodeURIComponent(c.id), { method: "DELETE" });
+          cloneError("");
+          await renderClones();
+          await loadVoices();
+        } catch (e) { cloneError(e.message); del.disabled = false; }
+      });
+      li.append(name, del);
+      return li;
+    }));
+    showClonePreview();
+  }
+  async function openClones() {
+    cloneError("");
+    const picked = voices.find((x) => x.id === $("voice").value);
+    $("cloneDlg").showModal();
+    try {
+      await renderClones();
+      const base = picked && (picked.base || picked.id);
+      const tab = base && (voices.find((x) => x.id === base) || {}).group;
+      if (tab && primes.some((p) => p.id === tab)) $("cloneSource").value = tab;
+      else if (primes.some((p) => p.id === base)) $("cloneSource").value = base;
+      showClonePreview();
+      $("cloneName").focus();
+    } catch (e) { cloneError(e.message); }
+  }
+  async function createClone() {
+    const name = $("cloneName").value.trim();
+    if (!name) { cloneError("Вкажіть ім'я клону."); $("cloneName").focus(); return; }
+    $("cloneCreate").disabled = true;
+    try {
+      const made = await cloneApi("/api/clones", { method: "POST", body: JSON.stringify({
+        source: $("cloneSource").value, name, note: $("cloneNote").value.trim(), context: $("cloneContext").value.trim() }) });
+      for (const id of ["cloneName", "cloneNote", "cloneContext"]) $(id).value = "";
+      cloneError("");
+      await renderClones();
+      await loadVoices();
+      $("clonePreview").textContent = "Готово: «" + made.label + "» — нова вкладка. Знання для нього — у «Знання».";
+    } catch (e) { cloneError(e.message); }
+    $("cloneCreate").disabled = false;
+  }
+  $("cloneSource").addEventListener("change", showClonePreview);
+  $("cloneName").addEventListener("input", showClonePreview);
+  $("cloneCreate").addEventListener("click", createClone);
+  $("cloneClose").addEventListener("click", () => $("cloneDlg").close());
+
   async function loadVoices() {
     try {
       const res = await fetch(BACKEND + "/api/voices");
@@ -1704,6 +1782,13 @@
         });
         return b;
       }));
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "clone-add";
+      add.textContent = "+ Клонувати";
+      add.title = "Клонувати персонажа для іншої події або видалити клон";
+      add.addEventListener("click", openClones);
+      $("characters").append(add);
       $("voice").disabled = !voices.length;
       $("voicePreview").disabled = !voices.length;
       showVoice();

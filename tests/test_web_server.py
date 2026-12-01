@@ -678,9 +678,21 @@ def test_flic_press_needs_the_key_and_a_known_action(client, monkeypatch):
 def test_flic_press_reaches_every_listening_page(client, monkeypatch):
     monkeypatch.setattr(web, "FLIC_TOKEN", "flic-secret")
     pages = [asyncio.Queue(maxsize=16), asyncio.Queue(maxsize=16)]
-    monkeypatch.setattr(web, "_flic_listeners", set(pages))
+    monkeypatch.setattr(web, "_flic_listeners", {q: "" for q in pages})
     assert client.post("/api/flic/toggle?key=flic-secret").json()["pages"] == 2
     assert [q.get_nowait() for q in pages] == ["toggle", "toggle"]
+
+
+def test_flic_button_reaches_only_its_own_phone(client, monkeypatch):
+    monkeypatch.setattr(web, "FLIC_TOKEN", "flic-secret")
+    phones = {p: asyncio.Queue(maxsize=16) for p in ("", "1", "2", "3", "4")}
+    monkeypatch.setattr(web, "_flic_listeners", {q: p for p, q in phones.items()})
+    res = client.post("/api/flic/pause?key=flic-secret&phone=3").json()
+    assert res["pages"] == 1 and res["phone"] == "3"
+    assert phones["3"].get_nowait() == "pause"
+    assert all(q.empty() for p, q in phones.items() if p != "3")
+    client.post("/api/flic/toggle?key=flic-secret")  # the old button without phone= → only pages without one
+    assert phones[""].get_nowait() == "toggle" and all(q.empty() for q in phones.values())
 
 
 def test_clones_copy_the_whole_tab_with_their_own_knowledge_and_memory(client):

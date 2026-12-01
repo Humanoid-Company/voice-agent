@@ -721,12 +721,12 @@ def diag_get(n: int = 50) -> list[dict]:
 
 
 # ── Flic 2 button → mic on/off. The Flic app on the phone (Click → Internet Request) calls
-# GET or POST /api/flic/toggle|mute|unmute|pause?key=FLIC_TOKEN (pause: hold → pause / resume); every page listening on /api/flic/events
-# with the same key gets the action over SSE and mutes its own mic (setMicMuted in web/app.js).
+# GET or POST /api/flic/toggle|mute|unmute|pause?key=FLIC_TOKEN&phone=N (pause: hold → pause / resume); the pages
+# listening on /api/flic/events with the same key and the same phone get the action over SSE and mute their own
+# mic (setMicMuted in web/app.js). Each phone has its own button: phone=1..4 keeps them apart; no phone = phone "".
 FLIC_ACTIONS = ("toggle", "mute", "unmute", "pause")
 FLIC_PING_S = 20.0  # keeps the SSE stream (and Render's proxy) from timing out between presses
-_flic_listeners: set[asyncio.Queue] = set()
-
+_flic_listeners: dict[asyncio.Queue, str] = {}  # page queue → its phone
 
 def _flic_auth(key: str | None) -> None:
     if not FLIC_TOKEN:
@@ -735,21 +735,26 @@ def _flic_auth(key: str | None) -> None:
         raise HTTPException(status_code=403, detail="bad_flic_key")
 
 
-def flic_broadcast(action: str) -> int:
-    """The action to every listening page; how many got it."""
-    for q in list(_flic_listeners):
+def _flic_phone(phone: str | None) -> str:
+    return (phone or "").strip()[:32]
+
+
+def flic_broadcast(action: str, phone: str = "") -> int:
+    """The action to the pages of that phone; how many got it."""
+    pages = [q for q, p in list(_flic_listeners.items()) if p == phone]
+    for q in pages:
         try:
             q.put_nowait(action)
         except asyncio.QueueFull:  # a stuck page: it misses this press, the others don't wait
             pass
-    return len(_flic_listeners)
+    return len(pages)
 
 
 @app.get("/api/flic/events")
-async def flic_events(key: str | None = None) -> StreamingResponse:
+async def flic_events(key: str | None = None, phone: str | None = None) -> StreamingResponse:
     _flic_auth(key)
     queue: asyncio.Queue = asyncio.Queue(maxsize=16)
-    _flic_listeners.add(queue)
+    _flic_listeners[queue] = _flic_phone(phone)
 
     async def stream():
         try:
@@ -762,20 +767,21 @@ async def flic_events(key: str | None = None) -> StreamingResponse:
                     continue
                 yield f"data: {action}\n\n"
         finally:
-            _flic_listeners.discard(queue)
+            _flic_listeners.pop(queue, None)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.api_route("/api/flic/{action}", methods=["GET", "POST"])
-async def flic_press(action: str, key: str | None = None) -> dict:
+async def flic_press(action: str, key: str | None = None, phone: str | None = None) -> dict:
     _flic_auth(key)
     if action not in FLIC_ACTIONS:
         raise HTTPException(status_code=400, detail="bad_flic_action")
-    pages = flic_broadcast(action)
-    logger.info("web.flic action=%s pages=%d", action, pages)
-    return {"ok": True, "action": action, "pages": pages}
+    phone = _flic_phone(phone)
+    pages = flic_broadcast(action, phone)
+    logger.info("web.flic action=%s phone=%s pages=%d", action, phone or "-", pages)
+    return {"ok": True, "action": action, "phone": phone, "pages": pages}
 
 
 def _logs_auth(token: str | None) -> None:

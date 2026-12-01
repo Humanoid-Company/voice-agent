@@ -1483,22 +1483,28 @@
     updateButtons();
   }
 
-  // Flic 2 button: the Flic app on the phone calls /api/flic/toggle|mute|unmute|pause?key=…, the server
-  // passes it here over SSE. The key comes once in the link (?flic=KEY) and stays in this browser —
-  // the repo is public, so it is never in config.js. Only during a call, like the «Вимкнути мікрофон» button.
+  // Flic 2 button: the Flic app on the phone calls /api/flic/toggle|mute|unmute|pause?key=…&phone=N, the server
+  // passes it here over SSE. The key comes once in the link (?flic=KEY&phone=N) and stays in this browser —
+  // the repo is public, so it is never in config.js. phone=N: each phone hears only its own button.
+  // Only during a call, like the «Вимкнути мікрофон» button.
   let flicSource = null;
   function initFlic() {
     const fromLink = params.get("flic");
-    if (fromLink) {
-      store.set("va-flic-key", fromLink);
+    const phoneFromLink = params.get("phone");
+    if (fromLink || phoneFromLink !== null) {
+      if (fromLink) store.set("va-flic-key", fromLink);
+      if (phoneFromLink !== null) store.set("va-flic-phone", phoneFromLink.trim());
       params.delete("flic"); // out of the address bar: a shared link doesn't carry the key
+      params.delete("phone");
       history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
     }
     const key = fromLink || store.get("va-flic-key");
+    const phone = (phoneFromLink !== null ? phoneFromLink.trim() : store.get("va-flic-phone")) || "";
     if (!key || !BACKEND || !window.EventSource) return;
     const connect = () => {
       if (flicSource && flicSource.readyState !== EventSource.CLOSED) return;
-      flicSource = new EventSource(BACKEND + "/api/flic/events?key=" + encodeURIComponent(key));
+      flicSource = new EventSource(BACKEND + "/api/flic/events?key=" + encodeURIComponent(key) +
+        (phone ? "&phone=" + encodeURIComponent(phone) : ""));
       flicSource.onmessage = ({ data }) => {
         if (eva.mode === "off") return;
         if (data === "pause") { // Hold: pause like «Пауза», a second hold resumes like «Продовжити»

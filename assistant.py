@@ -22,9 +22,10 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 
-from config import BACKGROUND_LISTENING, WEB_SEARCH_MAX_CALLS_PER_TURN
+from config import BACKGROUND_LISTENING, OFF_AFTER_PAUSE_SECONDS, WEB_SEARCH_MAX_CALLS_PER_TURN
 from integrations.web_search import WebSearchRateLimiter
 from speech_to_text import SpeechToText
 from text_to_speech import TextToSpeech
@@ -71,6 +72,7 @@ class Assistant(LiveDriverMixin):
         self._wake_phrase: str = ""
         # Paused by «Дякую, Єва» (not ended): what is said nearby is kept and handed to her on wake.
         self._paused = False
+        self._paused_at: float | None = None  # monotonic start of the current pause
         self._background = BackgroundLog(self._summarize_background)
 
         # Long-term settings (name, voice, language, speed/style) — persist between runs.
@@ -123,6 +125,15 @@ class Assistant(LiveDriverMixin):
     # ── State handlers ────────────────────────────────────────────────────────
 
     def _handle_sleeping(self) -> None:
+        if (
+            OFF_AFTER_PAUSE_SECONDS > 0
+            and getattr(self, "_paused", False)
+            and getattr(self, "_paused_at", None) is not None
+            and time.monotonic() - self._paused_at > OFF_AFTER_PAUSE_SECONDS
+        ):
+            logger.info("Пауза довша за %s с — вимикаюсь.", int(OFF_AFTER_PAUSE_SECONDS))
+            self._running = False
+            return
         text, _, _ = self.stt.listen()
         if self._take_wake(text):
             logger.info("Wake phrase heard → AWAKE")

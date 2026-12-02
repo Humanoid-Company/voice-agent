@@ -466,6 +466,7 @@
     thinking: false,
     thinkTimer: null,
     pauseTimer: null,
+    offTimer: null,
     recognizer: null,
     wakeSupported: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) && params.get("wake") !== "off",
   };
@@ -919,6 +920,9 @@
   // …and a pause this long closes the Live session; «Єва, скажи» reopens it with the history.
   // (config.js: PAUSE_CLOSE_SECONDS)
   const PAUSE_CLOSE_MS = (CFG.PAUSE_CLOSE_SECONDS ?? 15) * 1000;
+  // A pause this long switches her off completely (config.js: OFF_AFTER_PAUSE_SECONDS; 0 = never).
+  const OFF_AFTER_PAUSE_MS = (CFG.OFF_AFTER_PAUSE_SECONDS ?? 3600) * 1000;
+  function clearOffTimer() { clearTimeout(eva.offTimer); eva.offTimer = null; }
   // A pause never keeps a call open longer than this, even while the server asks to.
   const PAUSE_HOLD_MAX_MS = 5 * 60 * 1000;
 
@@ -1112,6 +1116,7 @@
     eva.pending = null;
     if (opts.paused) { holdScreen(true); announceDevices(); enterPause(false, opts.ready); return; }
     eva.mode = "active";
+    clearOffTimer();
     setRemoteVolume(1);
     if (IOS) stopPhraseListener(); else startPhraseListener();
     announceDevices();
@@ -1182,6 +1187,7 @@
     stopPhraseListener();
     if (cam) { $("camera").checked = false; stopCamera(); } // the call is over: so is the camera
     clearTimeout(eva.pauseTimer);
+    clearOffTimer();
     eva.mode = "off";
     eva.ready = false;
     setTimeout(showDevicesNow, 0); // the mic is closed now: «Буде: …»
@@ -1200,6 +1206,13 @@
     eva.recentUser = "";
     eva.thinking = false;
     clearTimeout(idleTimer);
+    // Counted from the first moment of the pause (a reconnect during it does not restart the hour).
+    if (OFF_AFTER_PAUSE_MS > 0 && !eva.offTimer) {
+      eva.offTimer = setTimeout(() => {
+        eva.offTimer = null;
+        if (eva.mode === "waiting") stop("Вимкнено після години паузи");
+      }, OFF_AFTER_PAUSE_MS);
+    }
     sendEvent({ type: "session.input_audio.mute", event_id: eventId("mute") }); // the model hears nothing
     bargeReset(); // and nothing it says is played while waiting (see setRemoteVolume)
     closeBubbles();
@@ -1338,6 +1351,7 @@
     if (eva.mode !== "waiting") return;
     if (songs.playing || songs.pending) stopSong(); // she speaks again: the song ends
     clearTimeout(eva.pauseTimer);
+    clearOffTimer();
     const note = overheardNote(flushOverheard((heard || "") + " " + (rest || ""))); // a promise: never delays the wake
     if (rest) addLine("user", callName + ", скажи, " + rest);
     if (pc && channel && channel.readyState === "open") {

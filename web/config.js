@@ -6,6 +6,8 @@ window.APP_CONFIG = {
   // (not while a tool still runs); silence this long during a call pauses her.
   PAUSE_CLOSE_SECONDS: 15,
   IDLE_PAUSE_SECONDS: 90,
+  // A pause this long switches her off completely (the call stops); 0 = never.
+  OFF_AFTER_PAUSE_SECONDS: 3600,
   // Approximate GPT-Live price per open minute, for the call meter under the status line.
   PRICE_PER_MINUTE_USD: 0.05,
 };

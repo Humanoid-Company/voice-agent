@@ -111,6 +111,8 @@ IDLE_PAUSE_SECONDS: float = float(os.getenv("IDLE_PAUSE_SECONDS", "90"))
 # …and a pause keeps the session open (muted) this long: «Єва, скажи» within it answers at once,
 # later it opens a new session with the whole history.
 PAUSE_CLOSE_SECONDS: float = float(os.getenv("PAUSE_CLOSE_SECONDS", "30"))
+# A pause that lasts this long switches her off completely (the wake-phrase listener too); 0 = never.
+OFF_AFTER_PAUSE_SECONDS: float = float(os.getenv("OFF_AFTER_PAUSE_SECONDS", "3600"))
 
 # Delivery prompt (prompts/live_prompt.py): v4 (default) = v3 + full, concrete answers; v3 = v2 + behaves
 # like a person; v2; v1 the older one.

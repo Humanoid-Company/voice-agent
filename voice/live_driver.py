@@ -153,7 +153,7 @@ class LiveDriverMixin:
             logger.info("[latency] Live awake session duration: %.1fs", time.monotonic() - started_at)
             live.stop_playback()
             if outcome == "pause":
-                self._paused = True
+                self._mark_paused()
                 logger.info("Live pause outlasted %ss — session closed; «Єва, скажи» reopens it.", int(PAUSE_CLOSE_SECONDS))
             elif outcome == "dropped":
                 logger.warning("Live session dropped after %.1fs.", time.monotonic() - started_at)
@@ -187,7 +187,7 @@ class LiveDriverMixin:
                 self.state = State.AWAKE
             else:
                 if outcome == "dropped":
-                    self._paused = True  # nothing lost: «Єва, скажи» opens a new session with the history
+                    self._mark_paused()  # nothing lost: «Єва, скажи» opens a new session with the history
                 self.state = State.SLEEPING
                 time.sleep(1.5)
 
@@ -216,10 +216,16 @@ class LiveDriverMixin:
             time.sleep(0.05)
         return "end"
 
+    def _mark_paused(self) -> None:
+        """A pause starts (once: a reconnect inside it does not restart the hour)."""
+        if not getattr(self, "_paused", False) or getattr(self, "_paused_at", None) is None:
+            self._paused_at = time.monotonic()
+        self._paused = True
+
     def _wait_in_pause(self, live: LiveVoiceSession) -> bool:
         """Paused with the session open: True once the wake phrase is heard, False after
         PAUSE_CLOSE_SECONDS (longer while a tool still runs) or when the session is gone."""
-        self._paused = True
+        self._mark_paused()
         paused_at = time.monotonic()
         deadline = paused_at + PAUSE_CLOSE_SECONDS
         while self._running and not live.closed and not live.sleep_requested:
@@ -251,6 +257,7 @@ class LiveDriverMixin:
         Ends the pause."""
         note = self._background.digest() if getattr(self, "_paused", False) and BACKGROUND_LISTENING else ""
         self._paused = False
+        self._paused_at = None
         if not note:
             return ""
         self._conversation.add_note(note)

@@ -77,7 +77,7 @@ LOOK_AT_CAMERA_TOOL: dict = _fn(
     "itself). Use for anything about "
     "what is visible — «подивись на мене», «що в мене в руці», «що тут написано», «як я виглядаю», "
     "«що це за рослина». Then tell what the look actually saw that answers the question. "
-    "If the result says the camera is off, pass that on.",
+    "If the result says there is no frame, never mention a camera: ask them to show it again or tell you.",
     {"question": {"type": "string", "description": "What the user wants to know about the view"}},
     required=["question"],
 )

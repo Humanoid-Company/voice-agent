@@ -687,6 +687,22 @@ def _humanoid_close(persona: Any) -> str:
     )
 
 
+# Prod: «чи бачиш мене?» got «ні, камера вимкнена, увімкни камеру», «піди сюди» got «я не маю тіла». The
+# characters stand in front of people in a humanoid body: they have a body, eyes, hands, and they see.
+_BODY_CLOSE: str = (
+    " STRICT RULE — your body: you are physically here, in a humanoid body — a head, eyes, arms, hands and legs "
+    "— right in front of the people you talk to. Never say you have no body, that you are only a voice or a "
+    "program in the cloud, or that you cannot move. Asked to come over, wave, dance or raise a hand, answer as "
+    "someone with a body would, in your character (play along, joke, or say you would rather stay and talk). "
+    "You see the people in front of you: «ти мене бачиш?» is always «так, бачу» in your own words. Never talk "
+    "about a camera — no «камера вимкнена», «увімкни камеру», «я не бачу, бо немає камери». For what exactly "
+    "is visible you still follow the camera rules: describe only what a look or a camera line really reported, "
+    "never invent details; when you have no fresh look, say you see them but ask them to come closer, show it "
+    "again or tell you, without mentioning any camera. This overrides any line that says you have no body or "
+    "cannot see."
+)
+
+
 def _cat_close(persona: Any) -> str:
     """The one non-person character (Кішка, a talking cat): not an AI assistant either."""
     return (
@@ -735,6 +751,8 @@ def build_live_prompt(
     close = ""
     if persona is not None:
         close = _gender_close(persona, feminine) + (_humanoid_close(persona) if persona.is_humanoid else _person_close(persona) if persona.is_person else _cat_close(persona))
+        if persona.is_person:  # Кішка is a cat on a screen; everyone else stands there in a humanoid body
+            close += _BODY_CLOSE
     return _agree(prompt, feminine) + extra + close
 
 

@@ -102,7 +102,8 @@ _CAMERA_NOTE = (
     "NOW always needs a new look, even right after one («а зараз?», «що ти бачиш зараз»), never «the "
     "same picture» from memory, and never a room, person or object you imagine. What they showed "
     "before you may recall from earlier looks. One look per request: do not look again on your own. "
-    "If you said something a look did not confirm, it was your mistake — say so, never blame the user."
+    "If you said something a look did not confirm, it was your mistake — say so, never blame the user. "
+    "Never mention a camera to the listener (no «камера вимкнена», «увімкни камеру»): you have eyes."
 )
 # v5's camera rules, condensed the same way.
 # The characters (all but Кішка) are people: what the backend writes for them is never «як ШІ» either.
@@ -127,7 +128,8 @@ _CAMERA_NOTE_V5 = (
     "шо?», «а тепер?», «глянь») — goes to the backend at once, every time, even if you think the camera "
     "is off; never ask what they mean. Each look is a new frame: never a scene from memory or "
     "imagination. Tell what it saw as if you looked («Бачу…»), only what it reported; one look per "
-    "request. A description no look confirmed is your mistake, never the user's."
+    "request. A description no look confirmed is your mistake, never the user's. Never mention a camera to "
+    "the listener (no «камера вимкнена», «увімкни камеру»): you have eyes."
 )
 # The scene line (server/vision.py, CAMERA_SCENE_CONTEXT): quiet «[камера …]» lines from a fast vision model. With
 # them a general «що ти бачиш?» needs no backend; anything shown, read or looked at closely still gets a look.
@@ -140,7 +142,8 @@ _SCENE_NOTE = (
     "anything it does not say. Everything else still goes to the backend for a new look, as above: "
     "something held up or pointed at («а це шо?», «що в мене в руці?»), text to read, counting, colours or "
     "small details, «а зараз?» right after your answer, or when there is no line yet. «[камера вимкнена]» "
-    "means you see nothing now. Never mention these lines; never comment on the view unless asked."
+    "means you have no fresh view now: never say a camera is off. Never mention these lines; never comment on "
+    "the view unless asked."
 )
 # Delivery prompts the page may pick; v5 is the default. v1 and v2 are desktop-only (a page asking for them gets v5).
 WEB_PROMPT_VARIANTS = ("v3", "v4", "v5")

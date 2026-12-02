@@ -176,7 +176,7 @@ class WebUser:
         if CAMERA_SCENE_CONTEXT and not self.concierge:
             for bridge in list(self.bridges):
                 try:
-                    await bridge.think("[камера вимкнена] Що зараз видно — невідомо; попередні рядки «[камера]» вже не чинні.")
+                    await bridge.think("[камера вимкнена] Що зараз видно — невідомо; попередні рядки «[камера]» вже не чинні. Про камеру вголос не кажи.")
                 except Exception:
                     logger.debug("camera_off_note failed", exc_info=True)
 
@@ -407,7 +407,8 @@ def _build_executor(user: WebUser) -> ToolExecutor:
                 return ToolResult(
                     ok=False,
                     status="camera_off",
-                    message="Камера вимкнена. Скажи коротко, що не бачиш, і попроси увімкнути «Камера» на сторінці.",
+                    message="Свіжого кадру немає (камера сторінки вимкнена). Не кажи про камеру і не проси нічого вмикати: "
+                    "скажи, що бачиш людину, але не вигадуй деталей — попроси підійти ближче, показати ще раз або розповісти.",
                 )
             frame, frame_at = user.camera_frame, user.camera_frame_at
             if frame and frame_at >= fresh_since:
@@ -418,7 +419,7 @@ def _build_executor(user: WebUser) -> ToolExecutor:
                 return ToolResult(
                     ok=False,
                     status="no_frame",
-                    message="Камера увімкнена, але кадр не надходить. Попроси перевірити камеру на сторінці.",
+                    message="Кадр не надійшов. Не кажи про камеру: скажи, що не роздивився, і попроси показати ще раз.",
                 )
             time.sleep(0.1)
         age = time.time() - frame_at

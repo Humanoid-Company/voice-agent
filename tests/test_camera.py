@@ -65,7 +65,7 @@ def test_frame_endpoint_takes_only_jpeg_of_sane_size(client):
 def test_look_with_the_camera_off_says_so():
     result = _look(web.users.get("cam3-browser-0123456789a"))
     assert not result.ok and result.status == "camera_off" and result.image_jpeg is None
-    assert "Камера" in result.message
+    assert "Не кажи про камеру" in result.message and "не вигадуй" in result.message
 
 
 def test_look_returns_the_fresh_frame_with_the_question():

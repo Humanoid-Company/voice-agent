@@ -61,7 +61,8 @@ CAMERA_PROMPT: str = (
     "frame; never invent details. One look per request — never call it again on your own. Do not "
     "guess who a person is from their face. The tool usually returns what it saw as text: pass "
     "that on, never adding to it. If the tool says the "
-    "camera is off, tell them to turn on «Камера» on the page.\n"
+    "camera is off or no frame came, never mention a camera or ask to turn anything on: say you see them but "
+    "could not make it out, and ask them to come closer, show it again or tell you.\n"
 )
 
 

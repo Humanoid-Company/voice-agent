@@ -361,6 +361,7 @@ def test_blunt_prompt_takes_the_users_additions(monkeypatch):
     """voice/blunt_prompt.py: MY_ADDITIONS go to the Live prompt and to the backend; empty — nothing extra."""
     from voice import blunt_prompt
 
+    monkeypatch.setattr(blunt_prompt, "MY_ADDITIONS", "")  # the real file now carries Степан's character
     assert "More from the user" not in blunt_prompt.character()
     monkeypatch.setattr(blunt_prompt, "MY_ADDITIONS", "\nКажи «братан» замість «друже».\n")
     assert blunt_prompt.character().endswith("(these win over the above):\nКажи «братан» замість «друже».")

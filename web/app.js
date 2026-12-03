@@ -923,6 +923,13 @@
   // A pause this long switches her off completely (config.js: OFF_AFTER_PAUSE_SECONDS; 0 = never).
   const OFF_AFTER_PAUSE_MS = (CFG.OFF_AFTER_PAUSE_SECONDS ?? 3600) * 1000;
   function clearOffTimer() { clearTimeout(eva.offTimer); eva.offTimer = null; }
+  function startOffTimer() {
+    if (OFF_AFTER_PAUSE_MS <= 0 || eva.offTimer) return;
+    eva.offTimer = setTimeout(() => {
+      eva.offTimer = null;
+      if (eva.mode === "waiting") stop("Вимкнено після години паузи");
+    }, OFF_AFTER_PAUSE_MS);
+  }
   // A pause never keeps a call open longer than this, even while the server asks to.
   const PAUSE_HOLD_MAX_MS = 5 * 60 * 1000;
 
@@ -1207,12 +1214,7 @@
     eva.thinking = false;
     clearTimeout(idleTimer);
     // Counted from the first moment of the pause (a reconnect during it does not restart the hour).
-    if (OFF_AFTER_PAUSE_MS > 0 && !eva.offTimer) {
-      eva.offTimer = setTimeout(() => {
-        eva.offTimer = null;
-        if (eva.mode === "waiting") stop("Вимкнено після години паузи");
-      }, OFF_AFTER_PAUSE_MS);
-    }
+    startOffTimer();
     sendEvent({ type: "session.input_audio.mute", event_id: eventId("mute") }); // the model hears nothing
     bargeReset(); // and nothing it says is played while waiting (see setRemoteVolume)
     closeBubbles();
@@ -1564,12 +1566,19 @@
     showState();
     const me = await fetchMe();
     if (eva.mode !== "connecting") return; // the user did something meanwhile
-    // The server's cap (10 min a session) closed it: a talk still going on carries on in a new session with
-    // the whole conversation, silently; a call nobody talks in ends here.
-    if (me && me.expired && !wasPaused && Date.now() - eva.lastActiveAt < IDLE_LIMIT_MS) {
-      addLine("system", "Нова сесія (обмеження — 10 хв на сесію). " + callName + " все пам'ятає, говоріть далі.");
-      eva.mode = "switching";
-      await start({ switched: true });
+    // The server's cap (60 min a session) closed it: whatever is going on, the call goes on pause — the wake
+    // phrase («Єва, скажи») or «Продовжити» opens a new session with the whole conversation.
+    if (me && me.expired && !wasPaused) {
+      if (gate) { gate.close(); gate = null; }
+      if (mic) { mic.getTracks().forEach((t) => t.stop()); mic = null; }
+      eva.mode = "waiting";
+      addLine("system", "Минула година — пауза. " + (eva.wakeSupported
+        ? "Скажіть «" + callName + ", скажи», щоб продовжити — " + callName + " все пам'ятає."
+        : "Натисніть «Продовжити» — " + callName + " все пам'ятає."));
+      startOffTimer();
+      startPhraseListener();
+      showState();
+      updateButtons();
       return;
     }
     if (me && me.reconnect && voices.some((x) => x.id === me.voice)) {

@@ -80,9 +80,9 @@ SERVER_STARTED_AT = time.time()
 LOGS_TOKEN = os.getenv("LOGS_TOKEN", "").strip()
 # Flic 2 button: the Flic app sends /api/flic/<action>?key=… and the open pages mute the mic. Unset = off.
 FLIC_TOKEN = os.getenv("FLIC_TOKEN", "").strip()
-# Cap on one Live session (cost guard: a tab left open in a noisy room kept a call going). 10 min, not 30: a
-# real talk goes on — the page opens a new session with the whole conversation (/api/me «expired»).
-MAX_SESSION_S = float(os.getenv("MAX_SESSION_MINUTES", "10")) * 60
+# Cap on one Live session (cost guard: a tab left open in a noisy room kept a call going). 60 min: the page then
+# goes on pause, and a wake opens a new session with the whole conversation (/api/me «expired»).
+MAX_SESSION_S = float(os.getenv("MAX_SESSION_MINUTES", "60")) * 60
 # The page asks within this long after the cap closed a call whether to carry on.
 EXPIRED_FRESH_S = 60.0
 

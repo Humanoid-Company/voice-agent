@@ -54,7 +54,7 @@ def test_usage_needs_the_logs_token(client):
 
 
 def test_a_closed_call_is_recorded_and_a_cap_close_lets_the_page_carry_on(client):
-    assert web.MAX_SESSION_S == 10 * 60  # 10 min a session: a forgotten tab costs at most that
+    assert web.MAX_SESSION_S == 60 * 60  # 60 min a session: a forgotten tab costs at most that
     user = web.users.get(ALICE)
     bridge = SidebandToolBridge(client=None, session_id="cap1", executor=user.executor,
                                 call_log=_log("cap1", 10, tokens=(5000, 40)))

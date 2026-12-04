@@ -108,7 +108,7 @@ class LiveDriverMixin:
             # commentary, GPT-Live sometimes read it back instead of answering.
             self._conversation.add("user", f"Єва, скажи, {wake_request}")
             self._conversation.end_turn()
-        language_name = LANGUAGE_OPTIONS.get(self._memory.get("language", "uk"), LANGUAGE_OPTIONS["uk"])
+        language_name = "Ukrainian"  # she speaks only Ukrainian, whatever an old memory says
         self._live = live
         outcome = "end"
         started_at = time.monotonic()
@@ -310,7 +310,8 @@ class LiveDriverMixin:
             return ToolResult(
                 ok=False,
                 status="error",
-                message=f"Мова {language!r} не підтримується — скажи користувачу спробувати ще раз.",
+                message="Ти говориш лише українською — іншої мови не вмикай: відмов коротко, в образі, "
+                "і говори далі українською.",
             )
         self._memory["language"] = language
         self._save_memory()

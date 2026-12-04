@@ -36,7 +36,7 @@ LIVE_BACKEND_TOOLS: list[dict] = [
     ),
     _fn(
         "change_language",
-        "Change conversation language immediately.",
+        "Change conversation language. She speaks only Ukrainian: any other language is refused.",
         {"language": {"type": "string", "enum": list(LANGUAGE_OPTIONS)}},
         required=["language"],
     ),

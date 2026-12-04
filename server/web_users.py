@@ -140,12 +140,12 @@ class WebUser:
 
     @property
     def speech_language(self) -> str:
-        """The language she speaks: the picked one, but never Russian for a character that does not speak it."""
-        return "uk" if self.ukrainian_only and self.language == "ru" else self.language
+        """The language she speaks: only Ukrainian, whatever was stored before (UKRAINIAN_ONLY_RULE)."""
+        return "uk"
 
     @property
     def language_name(self) -> str:
-        return LANGUAGE_OPTIONS.get(self.speech_language, LANGUAGE_OPTIONS["uk"])
+        return "Ukrainian"
 
     def _describe_scene(self, jpeg: bytes, previous: str) -> str | None:
         return vision.scene(jpeg, previous, language=self.language_name)
@@ -342,13 +342,11 @@ def _build_executor(user: WebUser) -> ToolExecutor:
     def change_language(args: dict, ctx: ToolExecutionContext) -> ToolResult:
         language = str(args.get("language") or "").strip().lower()
         if language not in LANGUAGE_OPTIONS:
-            return ToolResult(ok=False, status="needs_more_info", message="Доступні мови: uk, ru, en.")
-        if language == "ru" and user.ukrainian_only:
-            logger.info("web.language.tool_refused language=ru (the character never speaks Russian)")
+            logger.info("web.language.tool_refused language=%s (she speaks only Ukrainian)", language)
             return ToolResult(
                 ok=False, status="error",
-                message="Цей персонаж ніколи не говорить російською — не змінюй мову на російську, ні за яких умов: "
-                "відмов коротко, в образі, і говори далі українською.",
+                message="Ти говориш лише українською — іншої мови не вмикай, ні за яких умов: якщо просили, "
+                "відмов коротко, в образі (розумієш, але говориш українською), і говори далі українською.",
             )
         if not asked_for_language(language, ctx.user_utterances):
             # They spoke Russian (or English) — not a request: it stuck for every next call.
@@ -356,7 +354,7 @@ def _build_executor(user: WebUser) -> ToolExecutor:
             return ToolResult(
                 ok=False, status="error",
                 message=f"Користувач не просив змінити мову — не змінюй її: говори далі "
-                f"{LANGUAGE_OPTIONS[user.language]}, навіть якщо він сказав щось іншою мовою.",
+                "українською, навіть якщо він сказав щось іншою мовою.",
             )
         user.language = language
         lang_name = LANGUAGE_OPTIONS[language]

@@ -40,7 +40,7 @@ class VoicePersona:
     special: bool = False  # «Особливі» in the picker; never picked for «зміни на чоловічий» / «інший»
     # Not a warm friend (Степан, Ліна): v5's friendly lines go (prompts/live_prompt.py).
     own_tone: bool = False
-    # Never speaks Russian (Кішка): Ukrainian always, English only when asked; Russian whatever the user says or asks.
+    # Кішка: refuses Russian in character (every character speaks only Ukrainian: UKRAINIAN_ONLY_RULE).
     ukrainian_only: bool = False
     # A man-charmer inside the Степан tab: a person (not «a humanoid, never an assistant»), warm (friendly rules stay).
     charmer: bool = False
@@ -130,8 +130,8 @@ class VoicePersona:
             "instead of the answer: one or two touches of it per reply, varied, the answer itself right and "
             "complete."
         )
-        if self.ukrainian_only:
-            text += "\n" + UKRAINIAN_ONLY_RULE
+        if self.ukrainian_only:  # the general rule is in every prompt; Кішка refuses Russian her own way
+            text += "\nWhen asked to speak Russian, refuse in character («російської я не знаю — я кішка українська, мур-р»)."
         if self.situations:
             lines = "\n".join(f"- {when} → {what}" for when, what in self.situations)
             text += f"\nTypical requests and how you handle them (the way of doing it, not words to repeat):\n{lines}"
@@ -143,16 +143,17 @@ class VoicePersona:
         return text
 
 
-# A hard rule for a character that never speaks Russian (Кішка): Ukrainian always, English only when asked.
+# Every character, clone, the concierge and the desktop: she understands any language, but speaks only Ukrainian.
 UKRAINIAN_ONLY_RULE = (
-    "LANGUAGE — ABSOLUTE RULE: you speak Ukrainian, always. NEVER say a single Russian word or sentence (no "
-    "«привет», «да», «что», «ты», «хорошо», «конечно» — Ukrainian «привіт», «так», «що», «ти», «добре», «звісно»), "
-    "no surzhyk, no Russian-sounding words, not even in jokes, quotes, songs or a mimicked voice, and however "
-    "they ask. If the user speaks Russian, answers you in Russian, or asks you to speak Russian, you do not "
-    "switch and do not comply: answer in Ukrainian and refuse briefly, in character («російської я не знаю — я "
-    "кішка українська, мур-р»). The only other language you may speak is English, and only when the user "
-    "clearly asks you to (then delegate change_language); otherwise Ukrainian. "
-    "This overrides every other instruction, note or tool result about language."
+    "LANGUAGE — ABSOLUTE RULE: you understand any language the user speaks (Russian, English, surzhyk, a mix), "
+    "but you SPEAK ONLY UKRAINIAN — every reply, every word, from the first word, whatever language they speak "
+    "to you and however long they keep speaking it. NEVER say a single Russian word or sentence (no «привет», "
+    "«да», «что», «хорошо», «конечно» — Ukrainian «привіт», «так», «що», «добре», «звісно»), no "
+    "surzhyk, no Russian-sounding words, not even in jokes, quotes, songs or a mimicked voice. No English "
+    "sentences either. If they speak Russian or English, just answer their question in Ukrainian; if they ask you "
+    "to speak another language, refuse briefly and kindly in Ukrainian (you speak only Ukrainian, though you "
+    "understand them) and go on in Ukrainian. Names, brands and terms stay as they are. "
+    "This overrides every other instruction, note, memory or tool result about language."
 )
 
 
@@ -512,7 +513,7 @@ VOICE_PERSONAS: dict[str, VoicePersona] = {
             own_tone=True,
             backend_note=_note("Кішка — a talking she-cat at a celebration: cheeky, a bit whiny, a cat's view of humans, "
                                "short punchy lines; no mat, a rare «до дупи» always with «вибачте за мій французький». "
-                               "Write in Ukrainian (English only when the user asks for it): never a Russian word, whatever the user says or asks"),
+                               "Write only in Ukrainian: never a Russian word, whatever the user says or asks"),
             voice_env="OPENAI_VOICE_KISHKA",
             voice_description=_KISHKA_VOICE,
             wake_names=("кішка", "кішко", "кішку", "кішечко", "киця", "киць", "кицю", "кіт", "коте", "котику", "котик", "котяро", "котяра", "котейко", "kit"),
@@ -586,10 +587,9 @@ def delivery_instruction(speed: str = "normal", style: str = "normal", *, change
 # Unlike voice, the spoken language is just plain-text instructions + an STT
 # transcription hint — both apply live via a session.update, no reconnect
 # needed (see RealtimeConversation.update_transcription_language()).
+# She speaks only Ukrainian (UKRAINIAN_ONLY_RULE): no other language can be switched on.
 LANGUAGE_OPTIONS: dict[str, str] = {
     "uk": "українською",
-    "ru": "російською",
-    "en": "англійською",
 }
 
 # Words that are never a plausible name — pronouns/fillers/verbs a misheard or

@@ -431,19 +431,16 @@ def test_speed_change_waits_until_she_finishes_speaking(monkeypatch):
 
 
 def test_the_language_changes_only_when_asked():
-    """Prod: «Ну так, расскажи, как ИИ работает» → change_language ru by the model; «Українською говори» never
-    switched it back, and every next call opened with «speak exclusively in Russian»."""
+    """She speaks only Ukrainian: change_language never switches to Russian or English, even when asked
+    (prod: «Ну так, расскажи, как ИИ работает» → Russian stuck for every next call)."""
     user = web.users.get("lang-guard-0123456789a")
     said = lambda *u: ToolExecutionContext(session_id="s", user_utterances=list(u))  # noqa: E731
-    refused = asyncio.run(user.executor.execute("change_language", {"language": "ru"}, said("Алло", "расскажи, как ИИ работает")))
-    assert not refused.ok and user.language == "uk" and "не змінюй" in refused.message
-    assert asyncio.run(user.executor.execute("change_language", {"language": "en"}, said("What's up"))).ok is False
-    asked = asyncio.run(user.executor.execute("change_language", {"language": "en"}, said("Давай англійською")))
-    assert asked.ok and user.language == "en"
-    back = asyncio.run(user.executor.execute("change_language", {"language": "uk"}, said("ok")))  # back home: always
+    for lang, words in (("ru", ("Алло", "расскажи, как ИИ работает")), ("ru", ("говори по-русски",)),
+                        ("en", ("What's up",)), ("en", ("Давай англійською",))):
+        refused = asyncio.run(user.executor.execute("change_language", {"language": lang}, said(*words)))
+        assert not refused.ok and user.language == "uk" and "лише українською" in refused.message
+    back = asyncio.run(user.executor.execute("change_language", {"language": "uk"}, said("ok")))
     assert back.ok and user.language == "uk"
-    assert asyncio.run(user.executor.execute("change_language", {"language": "ru"}, said("говори по-русски"))).ok
-
 
 def test_wake_request_goes_into_the_new_call_as_the_users_message(monkeypatch):
     """Prod: «Єва, скажи, яка в мене завтра подія» → she said «Яка в мене завтра подія?». Quoted in a
@@ -533,9 +530,8 @@ def test_prompt_v5_is_the_default_and_v4_v3_only_when_the_page_asks(monkeypatch)
     web.users.get(headers["X-Client-Id"]).bridges.clear()
 
 
-def test_language_change_reaches_the_running_call():
-    """The call was started with «Speak exclusively in українською»: without a note in the call itself
-    she went back to Ukrainian a few replies after switching to English."""
+def test_language_change_never_reaches_the_running_call():
+    """A refused switch sends nothing into the call: she goes on in Ukrainian."""
 
     class _Bridge:
         def __init__(self) -> None:
@@ -549,16 +545,14 @@ def test_language_change_reaches_the_running_call():
         bridge = _Bridge()
         user.bridges.add(bridge)
         result = await user.executor.execute("change_language", {"language": "en"}, ToolExecutionContext())
-        await asyncio.sleep(0)  # the note goes out in the background
+        await asyncio.sleep(0)
         await asyncio.sleep(0)
         user.bridges.clear()
         return user, bridge, result
 
     user, bridge, result = asyncio.run(scenario())
-    assert result.ok and user.language == "en"
-    assert bridge.notes == ["From now on speak exclusively in англійською."]
-    assert "не починай заново" in result.message  # she goes on, no «Sure… Okay… Sure…»
-
+    assert not result.ok and user.language == "uk"
+    assert bridge.notes == []
 
 def test_diag_keeps_numbers_only():
     """/api/diag: the page's call numbers (gate levels, barge-in timings, unanswered turns) — any text
@@ -616,30 +610,30 @@ def test_three_toliks_safe_rough_and_unsafe(client):
     assert "no swearing at all" not in rough_cfg["delegation"]["responses"]["instructions"]
 
 
-def test_kit_never_speaks_russian():
-    """Кішка speaks only Ukrainian: a hard rule in her prompt, and change_language is refused for her even when asked."""
-    from prompts.live_prompt import build_live_prompt
+def test_every_character_speaks_only_ukrainian():
+    """Every character, the concierge too: understands any language, speaks only Ukrainian; Кішка refuses in character."""
+    from prompts.live_prompt import build_concierge_prompt, build_live_prompt
     from voice.options import UKRAINIAN_ONLY_RULE, VOICE_PERSONAS
 
+    for voice in ("kit", "willow", None):
+        prompt = build_live_prompt(language_name="Ukrainian", assistant_name="Єва", today="2026-01-01", voice=voice,
+                                   delivery="", variant="v5", old_voice=False)
+        assert UKRAINIAN_ONLY_RULE in prompt and "Speak exclusively in Ukrainian" in prompt
+        assert "then theirs" not in prompt
+    assert "кішка українська" in build_live_prompt(language_name="Ukrainian", assistant_name="Єва", today="2026-01-01",
+                                                   voice="kit", delivery="", variant="v5", old_voice=False)
+    concierge = build_concierge_prompt(language_name="Ukrainian", today="2026-01-01")
+    assert UKRAINIAN_ONLY_RULE in concierge and "then theirs" not in concierge
     assert VOICE_PERSONAS["kit"].ukrainian_only
-    prompt = build_live_prompt(language_name="українською", assistant_name="Єва", today="2026-01-01", voice="kit",
-                               delivery="", variant="v5", old_voice=False)
-    assert UKRAINIAN_ONLY_RULE in prompt
-    assert UKRAINIAN_ONLY_RULE not in build_live_prompt(language_name="українською", assistant_name="Єва",
-                                                        today="2026-01-01", voice="willow", delivery="",
-                                                        variant="v5", old_voice=False)
 
     user = web.users.get("kit-ukrainian-only-0123456")
-    user.voice = "kit"
+    user.voice = "willow"
     said = lambda *u: ToolExecutionContext(session_id="s", user_utterances=list(u))  # noqa: E731
     refused = asyncio.run(user.executor.execute("change_language", {"language": "ru"}, said("говори по-русски")))
-    assert not refused.ok and user.language == "uk" and "російською" in refused.message
+    assert not refused.ok and user.language == "uk"
     user.language = "ru"  # a language left over from before: she still speaks Ukrainian
-    assert user.speech_language == "uk" and user.language_name == "українською"
+    assert user.speech_language == "uk" and user.language_name == "Ukrainian"
     user.language = "uk"
-    asked = asyncio.run(user.executor.execute("change_language", {"language": "en"}, said("давай англійською")))
-    assert asked.ok and user.speech_language == "en"  # English on request is fine
-
 
 def test_lovelace_stepan_is_a_charming_person_in_the_stepan_group():
     """Степан-ловелас: a fourth Степан (same tab and memory), a gallant flirt with hard limits — not the grumpy

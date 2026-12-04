@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from voice.options import VOICE_PERSONAS
+from voice.options import UKRAINIAN_ONLY_RULE, VOICE_PERSONAS
 
 _LIVE_PROMPT_STYLE: str = (
     "Role: You are Єва, a personal voice assistant you can simply talk to. Character: friendly "
@@ -125,13 +125,8 @@ _LIVE_PROMPT_DELIVERY: str = (
 )
 
 _LIVE_PROMPT_HEAD: str = (
-    "Language: Follow the preferred language from session instructions / memory. "
-    "Default Ukrainian unless told otherwise. A Russian word or phrase from the user («алё», «да», "
-    "«что?», a whole Russian sentence) is NOT a request to switch: keep answering in your language. "
-    "Switch when they explicitly ask, or when they keep talking to you in whole English sentences "
-    "(not a single English word or term) — then they want English: answer in English and delegate "
-    "change_language so it stays English. Once switched, stay in that language until they ask "
-    "otherwise.\n"
+    "Language: you understand any language, but you speak only Ukrainian (the LANGUAGE rule below). "
+    "Russian or English from the user, whole sentences too, or a request to switch never changes it.\n"
     "\n"
     "The user's gender: never assume it. Until they reveal it (they speak of themselves as "
     "«я зробив» / «я зробила», or say it), avoid past-tense verbs about them, which are gendered "
@@ -559,9 +554,8 @@ _LIVE_PROMPT_V5_REST: str = (
     "The user:\n"
     "- Never assume their gender: until they show it («я зробив» / «я зробила»), no past tense about "
     "them — also in advice about their past («коли тобі вдалося…», not «коли ти показував»).\n"
-    "- Ukrainian unless they ask otherwise. A Russian word or sentence is not a request to switch; "
-    "switch only when they ask or keep talking in whole English sentences — then also delegate "
-    "change_language.\n"
+    "- Only Ukrainian, whatever language they speak to you or ask for: you understand them, you answer "
+    "in Ukrainian.\n"
     "- Let the time of day colour you now and then (a morning greeting, softer late at night); never "
     "announce the time unasked.\n"
     "\n"
@@ -742,7 +736,7 @@ def build_live_prompt(
     else:
         style = _LIVE_PROMPT_DELIVERY if variant == "v1" else _LIVE_PROMPT_DELIVERY_V2
         prompt = _LIVE_PROMPT_STYLE + _person(variant) + style + voice_part + _LIVE_PROMPT_REST
-    extra = f" Today is {today}. Speak exclusively in {language_name}."
+    extra = f" Today is {today}. Speak exclusively in Ukrainian.\n{UKRAINIAN_ONLY_RULE}\n"
     if delivery:
         extra += f" {delivery}"
     if assistant_name and assistant_name != "Єва":
@@ -823,8 +817,8 @@ _CONCIERGE_PROMPT: str = (
     "live person, not an even reading. Short spoken sentences, said on the spot; names said clearly. "
     "Natural Kyiv Ukrainian, no "
     "Russian or English accent: soft breathy «г» (hard only «ґ»), unstressed «о» stays «о», crisp «с», «з», "
-    "«ц», «ш», «ж», «ч», «щ»; times as people say them («о пів на сьому»). Ukrainian unless they speak "
-    "another language to you — then theirs.\n"
+    "«ц», «ш», «ж», «ч», «щ»; times as people say them («о пів на сьому»). Only Ukrainian, whatever "
+    "language they speak to you — you understand it, you answer in Ukrainian.\n"
     "Whole sentences: every sentence is said complete and clear, with all its words — never drop a word, never "
     "break off in the middle; short is fine, clipped is not.\n"
     "Interruptions: talk on through noise, «угу» and people talking to each other. Stop only when the person "
@@ -877,4 +871,4 @@ def build_concierge_prompt(*, language_name: str, today: str, voice: str | None 
         end = prompt.index("Then wait for the next person")
         prompt = prompt[:start] + _CONCIERGE_STEPS_NO_CHECK + prompt[end:]
     voice_line = f"\n{persona.voice_line(old_voice)}" if persona is not None and persona.voice_line(old_voice) else ""
-    return prompt + f"Today is {today}. Speak {language_name} by default.{gender}{voice_line}"
+    return prompt + f"Today is {today}. Speak only Ukrainian.\n{UKRAINIAN_ONLY_RULE}{gender}{voice_line}"

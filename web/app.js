@@ -916,7 +916,7 @@
   // GPT-Live bills every second a session is open, muted or not ($0.05/min), so a forgotten call
   // pauses after this long with nobody speaking… (config.js: IDLE_PAUSE_SECONDS)
   const CFG = window.APP_CONFIG || {};
-  const IDLE_LIMIT_MS = (CFG.IDLE_PAUSE_SECONDS ?? 90) * 1000;
+  const IDLE_LIMIT_MS = (CFG.IDLE_PAUSE_SECONDS ?? 3600) * 1000;
   // …and a pause this long closes the Live session; «Єва, скажи» reopens it with the history.
   // (config.js: PAUSE_CLOSE_SECONDS)
   const PAUSE_CLOSE_MS = (CFG.PAUSE_CLOSE_SECONDS ?? 15) * 1000;
@@ -990,7 +990,7 @@
     if (!pc || eva.mode !== "active") return;
     idleTimer = setTimeout(() => {
       if (eva.mode !== "active") return;
-      addLine("system", "Тиша вже " + Math.round(IDLE_LIMIT_MS / 1000) + " с — ставлю на паузу, щоб не витрачати хвилини. " + callName + " все пам'ятає.");
+      addLine("system", "Тиша вже " + (IDLE_LIMIT_MS >= 120000 ? Math.round(IDLE_LIMIT_MS / 60000) + " хв" : Math.round(IDLE_LIMIT_MS / 1000) + " с") + " — ставлю на паузу, щоб не витрачати хвилини. " + callName + " все пам'ятає.");
       pauseEva();
     }, IDLE_LIMIT_MS);
   }

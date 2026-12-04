@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   // GPT-Live bills every open second. A pause closes the session after this many seconds
   // (not while a tool still runs); silence this long during a call pauses her.
   PAUSE_CLOSE_SECONDS: 15,
-  IDLE_PAUSE_SECONDS: 90,
+  IDLE_PAUSE_SECONDS: 3600, // an hour of silence pauses her
   // A pause this long switches her off completely (the call stops); 0 = never.
   OFF_AFTER_PAUSE_SECONDS: 3600,
   // Approximate GPT-Live price per open minute, for the call meter under the status line.

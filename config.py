@@ -107,7 +107,7 @@ BACKGROUND_LISTENING: bool = os.getenv("BACKGROUND_LISTENING", "true").lower() i
 
 # Same timings as the web page (web/config.js). GPT-Live bills every second a session is open, so
 # this long with nobody speaking pauses her (0 = never)…
-IDLE_PAUSE_SECONDS: float = float(os.getenv("IDLE_PAUSE_SECONDS", "90"))
+IDLE_PAUSE_SECONDS: float = float(os.getenv("IDLE_PAUSE_SECONDS", "3600"))
 # …and a pause keeps the session open (muted) this long: «Єва, скажи» within it answers at once,
 # later it opens a new session with the whole history.
 PAUSE_CLOSE_SECONDS: float = float(os.getenv("PAUSE_CLOSE_SECONDS", "30"))

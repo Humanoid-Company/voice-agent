@@ -81,7 +81,7 @@
     $("sysKnowledge").textContent = s.knowledge.sets ? s.knowledge.enabled + " з " + s.knowledge.sets + " наборів увімкнено" : "ще нічого не завантажено";
     $("sysSession").textContent = s.limits.session_minutes + " хв (далі розмова йде в новій сесії)";
     $("sysPause").textContent = (cfg.PAUSE_CLOSE_SECONDS || 15) + " с";
-    $("sysIdle").textContent = (cfg.IDLE_PAUSE_SECONDS || 90) + " с без вашого голосу";
+    { const idle = cfg.IDLE_PAUSE_SECONDS ?? 3600; $("sysIdle").textContent = idle ? (idle >= 120 ? Math.round(idle / 60) + " хв" : idle + " с") + " без вашого голосу" : "ніколи"; }
     $("sysPrice").textContent = "≈ $" + s.limits.live_price_per_minute.toFixed(2) + " за хвилину відкритої сесії";
     $("usageCard").hidden = !s.usage;
     if (s.usage) {

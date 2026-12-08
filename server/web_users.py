@@ -30,10 +30,12 @@ from tools.web_search_tool import web_search_tool_result
 from voice.background import BackgroundLog, make_openai_summarizer
 from voice.conversation import ConversationLog
 from voice.options import (
+    DEFAULT_PERSONA,
     LANGUAGE_OPTIONS,
+    LANGUAGE_TOOL_NOTE,
+    RUSSIAN_REFUSED,
     SPEED_OPTIONS,
     STYLE_OPTIONS,
-    DEFAULT_PERSONA,
     VOICE_PERSONAS,
     _sanitize_name,
     asked_for_language,
@@ -342,19 +344,18 @@ def _build_executor(user: WebUser) -> ToolExecutor:
     def change_language(args: dict, ctx: ToolExecutionContext) -> ToolResult:
         language = str(args.get("language") or "").strip().lower()
         if language not in LANGUAGE_OPTIONS:
-            logger.info("web.language.tool_refused language=%s (she speaks only Ukrainian)", language)
+            logger.info("web.language.tool_refused language=%s (nothing to switch; never Russian)", language)
             return ToolResult(
                 ok=False, status="error",
-                message="Ти говориш лише українською — іншої мови не вмикай, ні за яких умов: якщо просили, "
-                "відмов коротко, в образі (розумієш, але говориш українською), і говори далі українською.",
+                message=LANGUAGE_TOOL_NOTE if language != "ru" else RUSSIAN_REFUSED,
             )
         if not asked_for_language(language, ctx.user_utterances):
             # They spoke Russian (or English) — not a request: it stuck for every next call.
             logger.info("web.language.tool_refused language=%s (user didn't ask for it)", language)
             return ToolResult(
                 ok=False, status="error",
-                message=f"Користувач не просив змінити мову — не змінюй її: говори далі "
-                "українською, навіть якщо він сказав щось іншою мовою.",
+                message="Користувач не просив змінити мову — нічого не перемикай: відповідай мовою, якою він "
+                "говорить, а на російську — українською.",
             )
         user.language = language
         lang_name = LANGUAGE_OPTIONS[language]

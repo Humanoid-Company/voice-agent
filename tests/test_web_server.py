@@ -431,14 +431,15 @@ def test_speed_change_waits_until_she_finishes_speaking(monkeypatch):
 
 
 def test_the_language_changes_only_when_asked():
-    """She speaks only Ukrainian: change_language never switches to Russian or English, even when asked
+    """change_language never switches anything: she answers in the language spoken to her, never Russian
     (prod: «Ну так, расскажи, как ИИ работает» → Russian stuck for every next call)."""
     user = web.users.get("lang-guard-0123456789a")
     said = lambda *u: ToolExecutionContext(session_id="s", user_utterances=list(u))  # noqa: E731
     for lang, words in (("ru", ("Алло", "расскажи, как ИИ работает")), ("ru", ("говори по-русски",)),
                         ("en", ("What's up",)), ("en", ("Давай англійською",))):
         refused = asyncio.run(user.executor.execute("change_language", {"language": lang}, said(*words)))
-        assert not refused.ok and user.language == "uk" and "лише українською" in refused.message
+        assert not refused.ok and user.language == "uk"
+        assert ("Російською ти не говориш" in refused.message) == (lang == "ru")
     back = asyncio.run(user.executor.execute("change_language", {"language": "uk"}, said("ok")))
     assert back.ok and user.language == "uk"
 
@@ -610,15 +611,16 @@ def test_three_toliks_safe_rough_and_unsafe(client):
     assert "no swearing at all" not in rough_cfg["delegation"]["responses"]["instructions"]
 
 
-def test_every_character_speaks_only_ukrainian():
-    """Every character, the concierge too: understands any language, speaks only Ukrainian; Кішка refuses in character."""
+def test_every_character_speaks_any_language_but_russian():
+    """Every character, the concierge too: answers in the language spoken to it, never Russian; Кішка refuses in character."""
     from prompts.live_prompt import build_concierge_prompt, build_live_prompt
     from voice.options import UKRAINIAN_ONLY_RULE, VOICE_PERSONAS
 
     for voice in ("kit", "willow", None):
         prompt = build_live_prompt(language_name="Ukrainian", assistant_name="Єва", today="2026-01-01", voice=voice,
                                    delivery="", variant="v5", old_voice=False)
-        assert UKRAINIAN_ONLY_RULE in prompt and "Speak exclusively in Ukrainian" in prompt
+        assert UKRAINIAN_ONLY_RULE in prompt and "Speak Ukrainian by default" in prompt
+        assert "speak only Ukrainian" not in prompt and "Only Ukrainian" not in prompt
         assert "then theirs" not in prompt
     assert "кішка українська" in build_live_prompt(language_name="Ukrainian", assistant_name="Єва", today="2026-01-01",
                                                    voice="kit", delivery="", variant="v5", old_voice=False)

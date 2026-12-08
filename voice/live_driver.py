@@ -24,10 +24,10 @@ from voice.live_session import LiveVoiceSession
 from voice.mic import LiveMicCapture
 from voice.options import (
     LANGUAGE_OPTIONS,
-    LIVE_VOICE_OPTIONS,
+    LANGUAGE_TOOL_NOTE,
+    RUSSIAN_REFUSED,
     SPEED_OPTIONS,
     STYLE_OPTIONS,
-    VOICE_PERSONAS,
     _sanitize_name,
     delivery_instruction,
 )
@@ -310,8 +310,7 @@ class LiveDriverMixin:
             return ToolResult(
                 ok=False,
                 status="error",
-                message="Ти говориш лише українською — іншої мови не вмикай: відмов коротко, в образі, "
-                "і говори далі українською.",
+                message=LANGUAGE_TOOL_NOTE if language != "ru" else RUSSIAN_REFUSED,
             )
         self._memory["language"] = language
         self._save_memory()

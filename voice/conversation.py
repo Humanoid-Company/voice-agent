@@ -12,6 +12,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from voice.options import looks_russian
+
 # GPT-Live accepts at most 128 history messages and 8,192 rendered tokens. Cyrillic text runs
 # about 3 characters per token (measured 2.97): 20k characters ≈ 6.7k tokens, which leaves room for
 # the message framing. A pause now closes the session after 30 s, so this history is what a woken
@@ -172,6 +174,10 @@ class ConversationLog:
         picked: list[Turn] = []
         used = 0
         for turn in reversed(self.turns()):
+            # Her own Russian line, replayed as startup history, made a new session go on in Russian: the model
+            # keeps the language it sees itself speaking. Drop it (the user's Russian stays: she understands it).
+            if turn.role == "assistant" and looks_russian(turn.text):
+                continue
             if len(picked) >= max_messages or used + len(turn.text) > max_chars:
                 break
             picked.append(turn)

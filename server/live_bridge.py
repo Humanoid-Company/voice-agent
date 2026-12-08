@@ -23,6 +23,7 @@ from server.call_log import CallLog
 from tools.executor import ToolExecutionContext, ToolExecutor
 from voice.conversation import ConversationLog, remember_tool_result
 from voice.delegation import RESPONSE_FINISHED_TYPES, DelegatedResponseTracker, extract_completed_function_call
+from voice.options import looks_russian
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,16 @@ _APPENDED = {
     "session.commentary.appended": "commentary",
     "session.thinking.appended": "thinking",
 }
+# She slipped into Russian (her transcript shows it): steer her back at once, mid-answer. An instruction
+# lands as an interruption — here that is the point.
+_BACK_TO_UKRAINIAN = (
+    "STOP: you have just started speaking Russian — that is forbidden. Right now say what you were saying again "
+    "in Ukrainian (or in the user's language if they speak one other than Russian), briefly, without apologising "
+    "or mentioning the language. Never Russian again: to Russian you always answer in Ukrainian."
+)
+# At most one such steer this often (a long Russian answer must not get one per delta).
+_BACK_TO_UKRAINIAN_EVERY_S = 15.0
+
 _OWN_EVENT_PREFIXES = ("comment_", "instr_", "think_", "tool_result_", "continue_")
 
 
@@ -144,6 +155,8 @@ class SidebandToolBridge:
         # Her last lines, for a time she offered and the user took («Так»).
         self._assistant_turns: list[str] = []
         self._output_buf = ""
+        self._russian_steered_at = -1e9  # loop time of the last _BACK_TO_UKRAINIAN
+        self._russian_checked_len = 0  # how much of _output_buf was already checked
         self.end_requested = False
         self._conversation = conversation
         # Set when the voice changes: close the session right away (no spoken confirmation) so the page
@@ -248,6 +261,31 @@ class SidebandToolBridge:
             content=text, delegation_id=None, event_id=f"instr_{uuid.uuid4().hex[:8]}"
         )
 
+    def _check_russian(self, now: float) -> None:
+        """Her line so far is Russian → steer her off it (UKRAINIAN_ONLY_RULE: any language but Russian), once per window."""
+        if self._russian_checked_len and len(self._output_buf) - self._russian_checked_len < 12:
+            return  # check every dozen characters or so, not on every delta
+        self._russian_checked_len = len(self._output_buf)
+        tail = self._output_buf[-400:]
+        if now - self._russian_steered_at < _BACK_TO_UKRAINIAN_EVERY_S or not looks_russian(tail):
+            return
+        self._russian_steered_at = now
+        logger.warning("web.language.russian_detected session_id=%s text=%r", self.session_id, tail[-120:])
+        self._log("note", via="instructions", text="[російська → українська] " + tail[-120:])
+        task = asyncio.create_task(self._steer_to_ukrainian())
+        self._tool_tasks.add(task)
+        task.add_done_callback(self._tool_tasks.discard)
+
+    async def _steer_to_ukrainian(self) -> None:
+        if not self.is_open:
+            return
+        try:
+            await self._connection.session.instructions.append(
+                content=_BACK_TO_UKRAINIAN, delegation_id=None, event_id=f"instr_{uuid.uuid4().hex[:8]}"
+            )
+        except Exception:
+            logger.debug("web.language steer failed", exc_info=True)
+
     def _quiet_for(self, now: float) -> float:
         """How long she has been silent: since her last text, or since its audio is expected to end."""
         return now - max(self._last_output_at, self._speech_ends_at)
@@ -276,6 +314,7 @@ class SidebandToolBridge:
             if self._output_buf.strip():  # the user speaks: her line is over
                 self._assistant_turns = (self._assistant_turns + [self._output_buf.strip()])[-5:]
                 self._output_buf = ""
+                self._russian_checked_len = 0
             if self._conversation is not None:
                 self._conversation.add("user", delta)
             return
@@ -288,6 +327,7 @@ class SidebandToolBridge:
             self._speech_ends_at = max(self._speech_ends_at, now) + len(delta) / _SPEECH_CHARS_PER_S
             if self._conversation is not None:
                 self._conversation.add("assistant", delta)
+            self._check_russian(now)
             if self._input_buf.strip():
                 # The model started answering → the user's turn is complete.
                 self._user_turns = (self._user_turns + [self._input_buf.strip()])[-20:]

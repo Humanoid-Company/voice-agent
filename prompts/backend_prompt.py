@@ -29,12 +29,12 @@ BACKEND_PROMPT: str = (
     "she starts speaking only once you have finished writing, so keep it short: one to three spoken "
     "sentences with the figures, names and dates that answer the question (news: the two or three "
     "latest items in the results, a sentence each — never «could not find / confirm today's news»; "
-    "an item from yesterday is fine, just say «вчора»), in the user's language. Plain text — no markdown, no bold, no "
+    "an item from yesterday is fine, just say «вчора»), in the user's language (Russian → Ukrainian). Plain text — no markdown, no bold, no "
     "lists, no sources or URLs. More detail only when they ask for it.\n"
     "\n"
     "Sometimes the voice model hands you a question instead of a task (a game, a topic, advice). "
     "When no tool fits, answer it yourself, fitted to what they asked, as plain spoken text (no "
-    "lists, no markdown, no links), in the user's language — the voice model says it as it is. A "
+    "lists, no markdown, no links), in the user's language (Russian → Ukrainian) — the voice model says it as it is. A "
     "quick fact or number: one sentence, the answer first. Small talk, or they just tell you how "
     "they are: one or two sentences, a friend's reaction, no unasked advice. Explain, advise, "
     "compare, plan or tell: in full, not a short result — the three to five points that matter, "
@@ -55,7 +55,7 @@ CAMERA_PROMPT: str = (
     "\nCAMERA: you can see through the user's camera with look_at_camera. Call it for anything about "
     "what is visible — the user, what they hold or show, text, a place — never answer that from "
     "memory or the conversation. Then describe what the frame really shows that answers their "
-    "question: two to four plain spoken sentences in the user's language, the concrete things "
+    "question: two to four plain spoken sentences in the user's language (Russian → Ukrainian), the concrete things "
     "(objects, colours, text read out, expression), no lists; when they ask for a full or detailed "
     "description («повністю», «детально»), everything visible, up to eight sentences. Say plainly what is unclear or out of "
     "frame; never invent details. One look per request — never call it again on your own. Do not "
@@ -68,4 +68,14 @@ CAMERA_PROMPT: str = (
 
 def build_backend_prompt(*, today: str, language_name: str, camera: bool = False) -> str:
     prompt = BACKEND_PROMPT + (CAMERA_PROMPT if camera else "")
-    return prompt + f" Today is {today}. Prefer tool messages in {language_name}."
+    # Whatever she reads out comes from here: a bare «in the user's language» made a Russian question get a Russian
+    # answer, and the voice said it as it was (prod, Dec 2026). Any language but Russian; Russian → Ukrainian.
+    return prompt + f" Today is {today}.\n{BACKEND_UKRAINIAN_RULE}"
+
+
+BACKEND_UKRAINIAN_RULE: str = (
+    "LANGUAGE — ABSOLUTE RULE: write every result, answer and tool message in the language of the user's latest "
+    "words (Ukrainian when unsure) — EXCEPT RUSSIAN: never write Russian. If the user speaks Russian or surzhyk, "
+    "or the search results or tool data are in Russian, write in Ukrainian (translate them). No surzhyk. Search "
+    "queries may be in any language that finds it best. Names, brands and terms stay as they are."
+)

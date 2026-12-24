@@ -59,6 +59,7 @@ Wake word «Єва, скажи» (Google STT, дешево) → сесія GPT-L
 | `tools/` | виконавець інструментів (`executor.py`) і їхні схеми для моделі (`live_schemas.py`) |
 | `server/` | бекенд веб-версії (FastAPI): створення сесії, sideband з інструментами |
 | `web/` | сторінка веб-версії (статичні файли, Vercel) |
+| `web/speak.js` | «Озвучити фразу»: фраза голосом вибраного персонажа → mp3, список фраз → zip (mp3 кодує `web/vendor/lame.js`, LGPL) |
 | `render.yaml`, `requirements-server.txt` | деплой бекенду на Render |
 | `DEPLOY.md` | покрокове розгортання веб-версії |
 

@@ -2181,102 +2181,19 @@
     audio.play().catch(stopPreview);
   }
 
-  // ── «Озвучити фразу»: a written phrase in the picked voice ──
-  // A short Live session of its own (POST /api/speak/session: the picked voice, own or preset, as in a call): it
-  // reads the phrase and is closed here. It never touches the call, the conversation or the picked voice.
-  let speaking = null;
-  function showSpeakVoice() {
-    const picked = voices.find((x) => x.id === voice);
-    $("speakVoiceName").textContent = picked ? voiceLabel(voice) + (picked.own_voice ? (variantOf(voice) === "own" ? " (новий голос)" : " (старий голос)") : "") : "";
-    if (!speaking) $("speakBtn").disabled = !picked;
-  }
-  function stopSpeak(message = "") {
-    const s = speaking;
-    speaking = null;
-    if (s) {
-      clearTimeout(s.timer);
-      clearInterval(s.poll);
-      if (s.ctx) s.ctx.close().catch(() => {});
-      try { s.channel.send(JSON.stringify({ type: "session.close" })); } catch { /* not open */ }
-      try { s.peer.close(); } catch { /* closed */ }
-      s.audio.pause();
-      s.audio.srcObject = null;
-    }
-    $("speakBtn").textContent = "▶ Озвучити";
-    $("speakInfo").textContent = message;
-    showSpeakVoice();
-  }
-  async function speakPhrase() {
-    if (speaking) { stopSpeak(); return; }
-    const text = $("speakText").value.trim();
-    if (!text) { $("speakInfo").textContent = "Спершу напишіть фразу."; return; }
-    if (preview) stopPreview();
-    const s = { peer: new RTCPeerConnection(), audio: new Audio(), sent: false, timer: null, tail: null, heard: false, ctx: null, poll: null };
-    speaking = s;
-    $("speakBtn").textContent = "■ Стоп";
-    $("speakInfo").textContent = "Готую голос…";
-    s.audio.volume = volume;
-    if (speakerId && s.audio.setSinkId) s.audio.setSinkId(speakerId).catch(() => {});
-    s.timer = setTimeout(() => { if (speaking === s) stopSpeak("Не вдалося озвучити: немає відповіді."); }, 45000);
-    try {
-      // The session starts talking only with an audio stream coming in: a silent one stands in for the mic.
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      s.ctx = new Ctx();
-      const silent = s.ctx.createMediaStreamDestination();
-      const zero = s.ctx.createConstantSource();
-      zero.offset.value = 0;
-      zero.connect(silent);
-      zero.start();
-      s.peer.addTrack(silent.stream.getAudioTracks()[0], silent.stream);
-      // Her words come as text well ahead of the sound: the phrase ends when the sound has been quiet for a moment.
-      s.peer.ontrack = (e) => {
-        s.audio.srcObject = e.streams[0];
-        s.audio.play().catch(() => {});
-        const analyser = s.ctx.createAnalyser();
-        analyser.fftSize = 512;
-        s.ctx.createMediaStreamSource(e.streams[0]).connect(analyser);
-        const buf = new Uint8Array(analyser.fftSize);
-        let quietSince = Date.now();
-        s.poll = setInterval(() => {
-          analyser.getByteTimeDomainData(buf);
-          let peak = 0;
-          for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
-          if (peak > 3) { s.heard = true; quietSince = Date.now(); }
-          else if (s.heard && Date.now() - quietSince > 1200 && speaking === s) stopSpeak();
-        }, 100);
-      };
-      s.channel = s.peer.createDataChannel("oai-events");
-      s.channel.onmessage = (e) => {
-        if (speaking !== s) return;
-        let event;
-        try { event = JSON.parse(e.data); } catch { return; }
-        if (event.type === "session.started" && !s.sent) {
-          s.sent = true;
-          // Like the call's greeting: a moment after the start, as speakable context.
-          setTimeout(() => {
-            if (speaking !== s) return;
-            s.channel.send(JSON.stringify({ type: "session.commentary.append", delegation_id: null, event_id: eventId("say"),
-              content: "Tell the user now, out loud, this exact phrase and nothing else: «" + text + "»" }));
-            $("speakInfo").textContent = "";
-          }, 700);
-        } else if (event.type === "session.closed") stopSpeak();
-        else if (event.type === "error") {
-          const message = (event.error && event.error.message) || "";
-          if (!/session is closing/i.test(message)) stopSpeak("Не вдалося озвучити: " + (message || "помилка"));
-        }
-      };
-      s.channel.onclose = () => { if (speaking === s) stopSpeak(); };
-      const offer = await s.peer.createOffer();
-      await s.peer.setLocalDescription(offer);
-      const res = await fetch(BACKEND + "/api/speak/session", { method: "POST", headers: headers(),
-        body: JSON.stringify({ sdp: withClearOpus(offer.sdp), voice, voice_variant: variantFor(voice) }) });
-      if (speaking !== s) return;
-      if (!res.ok) throw new Error("Сервер відповів " + res.status);
-      await s.peer.setRemoteDescription({ type: "answer", sdp: (await res.json()).sdp });
-    } catch (err) {
-      if (speaking === s) stopSpeak("Не вдалося озвучити: " + ((err && err.message) || err));
-    }
-  }
+  // ── «Озвучити фразу» and its list → zip: web/speak.js, which takes the picked voice from here ──
+  const speakCard = window.initSpeak({
+    $, backend: BACKEND, headers, eventId, clearOpus: withClearOpus,
+    voice: () => {
+      const picked = voices.find((x) => x.id === voice);
+      return picked ? { id: voice, variant: variantFor(voice), label: voiceLabel(voice),
+        note: picked.own_voice ? (variantOf(voice) === "own" ? " (новий голос)" : " (старий голос)") : "" } : null;
+    },
+    volume: () => volume,
+    speakerId: () => speakerId,
+    beforePlay: () => { if (preview) stopPreview(); },
+  });
+  const showSpeakVoice = () => speakCard.showVoice();
 
   // ── Музика ──
   // Songs are shared (the server keeps them): one added on a laptop is there on every phone. They play by the button only
@@ -3133,7 +3050,6 @@
     $("voice").addEventListener("change", () => { stopPreview(); showVoice(true); });
     $("voiceVariant").addEventListener("change", applyVoiceVariant);
     $("voicePreview").addEventListener("click", togglePreview);
-    $("speakBtn").addEventListener("click", speakPhrase);
     $("voiceApply").addEventListener("click", applyVoice);
     $("speed").value = speed;
     $("style").value = style;

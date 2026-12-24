@@ -9,10 +9,11 @@
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css?v=20261129">
-  <link rel="stylesheet" href="app.css?v=20261129">
+  <link rel="stylesheet" href="app.css?v=20261224">
   <link rel="stylesheet" href="robots.css?v=20261125">
   <script src="config.js"></script>
-  <script src="app.js?v=20261129" defer></script>
+  <script src="speak.js?v=20261224" defer></script>
+  <script src="app.js?v=20261224" defer></script>
   <script src="ui.js?v=20261117" defer></script>
   <script src="robots.js?v=20261125" defer></script>
 </head>
@@ -136,11 +137,23 @@
         </div>
         <section id="speakCard" class="player speak" aria-label="Озвучити фразу">
           <label for="speakText" class="speak-title">Озвучити фразу — голос: <span id="speakVoiceName"></span></label>
-          <textarea id="speakText" rows="2" maxlength="300" placeholder="Напишіть фразу…" aria-label="Фраза"></textarea>
+          <textarea id="speakText" rows="2" maxlength="600" placeholder="Напишіть фразу…" aria-label="Фраза"></textarea>
           <div class="player-row">
             <button id="speakBtn" class="song-play" type="button" disabled>▶ Озвучити</button>
-            <p id="speakInfo" class="player-info" aria-live="polite"></p>
+            <button id="speakSave" class="song-play soft" type="button" disabled>Завантажити mp3</button>
           </div>
+          <p id="speakInfo" class="player-info" aria-live="polite"></p>
+          <details class="speak-list">
+            <summary>Озвучити списком → zip</summary>
+            <p id="speakListHint" class="hint">Фрази розділяйте порожнім рядком. Рядок лише з іменем перед фразою стане назвою файлу.</p>
+            <textarea id="speakList" rows="7" aria-label="Список фраз" aria-describedby="speakListHint" placeholder="olena&#10;Олено, вітаю! Це Степан.&#10;&#10;maryna&#10;Марино, привіт!"></textarea>
+            <div class="player-row">
+              <button id="speakListBtn" class="song-play" type="button" disabled>Озвучити список</button>
+              <button id="speakZip" class="song-play soft" type="button" disabled>Завантажити zip</button>
+            </div>
+            <p id="speakListInfo" class="player-info" aria-live="polite"></p>
+            <ol id="speakItems" class="speak-items"></ol>
+          </details>
         </section>
         <p id="wakeHint" class="wake-hint">Покличте помічника на ім'я — «…, скажи», «Привіт, …». «Дякую, …» — пауза.</p>
       </div>

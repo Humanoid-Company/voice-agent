@@ -64,6 +64,8 @@ class VoicePersona:
     # («Степан-Вадим») — the character still calls himself by `label` («Степан»).
     clone_of: str = ""
     tab_label: str = ""
+    # Said word for word instead of «Так, слухаю» after a pause or a song (voice/blessings.py).
+    wake_lines: tuple[str, ...] = ()
 
     @property
     def id(self) -> str:

@@ -719,7 +719,8 @@ def test_clones_are_made_and_deleted_on_the_page(client):
     from voice.options import VOICE_PERSONAS
     listing = client.get("/api/clones").json()
     assert [p["label"] for p in listing["prime"]] == ["Тарас", "Степан", "Леся", "Кішка"]
-    assert {c["label"] for c in listing["clones"]} == {"Тарас Вадим", "Степан Вадим", "Степан Драйв", "Кішка Драйв"}
+    assert {c["label"] for c in listing["clones"]} == {"Тарас Вадим", "Степан Вадим", "Степан Драйв", "Кішка Драйв",
+                                                       "Степан Колядник"}
     made = client.post("/api/clones", json={"source": "blunt", "name": " Бар  Схід ", "note": "Відкриття",
                                             "context": "Сьогодні відкриття бару Схід."}).json()
     assert made == {"id": "blunt_bar_skhid", "label": "Степан Бар Схід", "source": "blunt", "name": "Бар Схід",

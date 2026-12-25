@@ -1393,6 +1393,18 @@
   const CONCIERGE_GREETING = "A person has just come up to you (concierge). Greet them politely in one short " +
     "sentence and ask their name — «Добрий день! Ласкаво просимо. Як вас звати?»; vary it. Then wait.";
 
+  // «Степан Колядник» (voice/blessings.py): a blessing, word for word, instead of «Так, слухаю» — a random one,
+  // none again until all were said, and never the same twice in a row.
+  const wakeLines = { left: [], last: "" };
+  function nextWakeLine(lines, random = Math.random) {
+    wakeLines.left = wakeLines.left.filter((x) => lines.includes(x));
+    if (!wakeLines.left.length) wakeLines.left = lines.filter((x) => lines.length < 2 || x !== wakeLines.last);
+    wakeLines.last = wakeLines.left.splice(Math.floor(random() * wakeLines.left.length), 1)[0];
+    return wakeLines.last;
+  }
+  const lineGreeting = (line) => "Tell the user now, out loud, this exact text and nothing else, in full to the last " +
+    "word, warmly and festively — no «так, слухаю», no greeting before it, nothing after it: «" + line + "» Then wait.";
+
   // text: what to say instead of the wake greeting (START_GREETING when the call was just started).
   function greetIfQuiet(heard = "", note = "", delayMs = 700, text = "") {
     const wokeAt = Date.now();
@@ -1404,6 +1416,12 @@
       if (eva.mode !== "active") return;
       if (eva.lastUserAt > wokeAt || barge.audible) { if (n) commentary(n); return; }
       if (barge.speaking && Date.now() < giveUpAt) { setTimeout(tryGreet, 300); return; }
+      const lines = (voices.find((x) => x.id === voice) || {}).wake_lines || [];
+      if (lines.length && mode !== "concierge") {
+        if (n) thinking(n); // silent: only the blessing is said
+        commentary(lineGreeting(nextWakeLine(lines)));
+        return;
+      }
       commentary(withNote(n, mode === "concierge" ? CONCIERGE_GREETING : text || wakeGreeting(phrase)));
     };
     setTimeout(tryGreet, delayMs);

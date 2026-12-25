@@ -20,6 +20,7 @@ from dataclasses import replace
 from typing import Any
 
 from server.db import SqlStore
+from voice.blessings import WAKE_LINES, character_note
 from voice.options import VOICE_PERSONAS, VoicePersona
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ CLONES_SEED = (
     ("blunt_vadym", "blunt", "vadym", "Вадим", "Виставка SSG, Київ"),
     ("blunt_drive", "blunt", "drive", "Драйв", "ДН Кароліни, Драйв Сіті"),
     ("kit_drive", "kit", "drive", "Драйв", "ДН Кароліни, Драйв Сіті"),
+    ("blunt_koliadnyk", "blunt", "koliadnyk", "Колядник", "Віншує після паузи й колядки"),
 )
 
 _SCHEMA = {
@@ -113,12 +115,14 @@ def personas_for(row: dict[str, Any]) -> dict[str, VoicePersona]:
     """The clone's personas: every persona of the original's tab under «<id>_<suffix>»."""
     tab = f"{prime_label(row['source'])} {row['name']}"
     note = f" {row['note']}." if row["note"] else ""
+    lines = WAKE_LINES.get(row["suffix"], ())
     made = {}
     for p in VOICE_PERSONAS.values():
         if p.clone_of or (p.group or p.id) != row["source"]:
             continue
         clone = replace(p, key=f"{p.id}_{row['suffix']}", group=f"{p.group}_{row['suffix']}" if p.group else "",
-                        clone_of=p.id, tab_label=tab, description=f"Клон: {tab}.{note} {p.description}")
+                        clone_of=p.id, tab_label=tab, description=f"Клон: {tab}.{note} {p.description}",
+                        character=p.character + (character_note(lines) if lines else ""), wake_lines=lines)
         made[clone.id] = clone
     return made
 

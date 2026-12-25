@@ -533,7 +533,8 @@ def voices() -> dict:
         "default": _default_voice(),
         "voices": [
             {"id": p.id, "label": p.label, "group": p.group or p.id, "variant_label": p.variant_label, "description": p.description, "feminine": p.feminine,
-             "special": p.special, "base": p.base_id, "tab_label": p.tab_label, "sample": p.voice, "own_voice": bool(p.custom_voice_id), "wake": list(p.wake_names)}
+             "special": p.special, "base": p.base_id, "tab_label": p.tab_label, "sample": p.voice, "own_voice": bool(p.custom_voice_id), "wake": list(p.wake_names),
+             "wake_lines": list(p.wake_lines)}
             for p in VOICE_PERSONAS.values()
         ],
     }
